@@ -116,4 +116,87 @@ app.get('/scherm/:rol', (req, res) => {
   res.sendFile(path.join(__dirname, 'private', u.role + '.html'));
 });
 
+// ---------- Adres opzoeken (PDOK) ----------
+const RESTAURANT = { lon: 4.8937175, lat: 52.37329259 }; // Dam 1, Amsterdam
+
+async function lookupAddress(postcodeRaw, huisnummerRaw) {
+  const postcode = String(postcodeRaw || '').replace(/\s/g, '').toUpperCase();
+  const huisnummer = parseInt(huisnummerRaw, 10);
+  if (!/^[1-9][0-9]{3}[A-Z]{2}$/.test(postcode) || !(huisnummer > 0)) {
+    return { status: 400, error: 'Vul een geldige postcode (bijvoorbeeld 1012JS) en een huisnummer in.' };
+  }
+
+  let data;
+  try {
+    const url = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q='
+      + encodeURIComponent(postcode + ' ' + huisnummer)
+      + '&fq=type:adres&rows=1&fl=straatnaam,woonplaatsnaam,huisnummer,postcode,centroide_ll';
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error('PDOK gaf status ' + res.status);
+    data = await res.json();
+  } catch (e) {
+    return { status: 503, error: 'Het adres opzoeken lukt even niet. Probeer het zo opnieuw.' };
+  }
+
+  const doc = data.response && data.response.docs && data.response.docs[0];
+  if (!doc || doc.postcode !== postcode || doc.huisnummer !== huisnummer) {
+    return { status: 404, error: 'Dit adres bestaat niet. Controleer de postcode en het huisnummer.' };
+  }
+  const m = /POINT\(([\d.-]+) ([\d.-]+)\)/.exec(doc.centroide_ll || '');
+  if (!m) {
+    return { status: 503, error: 'Het adres opzoeken lukt even niet. Probeer het zo opnieuw.' };
+  }
+  return {
+    address: {
+      postcode,
+      huisnummer,
+      straat: doc.straatnaam,
+      plaats: doc.woonplaatsnaam,
+      lon: Number(m[1]),
+      lat: Number(m[2])
+    }
+  };
+}
+
+// ---------- Afstand en bezorgkosten (OSRM) ----------
+async function bikeDistanceKm(from, to) {
+  try {
+    const url = `https://routing.openstreetmap.de/routed-bike/route/v1/bike/${from.lon},${from.lat};${to.lon},${to.lat}?overview=false`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error('OSRM gaf status ' + res.status);
+    const data = await res.json();
+    if (data.code !== 'Ok' || !data.routes || !data.routes[0]) throw new Error('Geen route gevonden');
+    return Math.round(data.routes[0].distance / 100) / 10; // meters naar km, 1 decimaal
+  } catch (e) {
+    return null;
+  }
+}
+
+function deliveryCost(km) {
+  if (km <= 3) return 2.5;
+  if (km <= 6) return 3.5;
+  return null; // te ver weg
+}
+
+async function quote(postcode, huisnummer) {
+  const a = await lookupAddress(postcode, huisnummer);
+  if (a.error) return a;
+  const km = await bikeDistanceKm(RESTAURANT, a.address);
+  if (km === null) {
+    return { status: 503, error: 'De afstand berekenen lukt even niet. Probeer het zo opnieuw.' };
+  }
+  const cost = deliveryCost(km);
+  if (cost === null) {
+    return { status: 422, error: 'Wij bezorgen hier niet (' + km.toFixed(1).replace('.', ',') + ' km is te ver weg).' };
+  }
+  return { address: a.address, distance_km: km, delivery_cost: cost };
+}
+
+app.get('/api/adres', requireRole('klant'), async (req, res) => {
+  const r = await quote(req.query.postcode, req.query.huisnummer);
+  if (r.error) return res.status(r.status).json({ error: r.error });
+  const { postcode, huisnummer, straat, plaats } = r.address;
+  res.json({ postcode, huisnummer, straat, plaats, distance_km: r.distance_km, delivery_cost: r.delivery_cost });
+});
+
 app.listen(3000, () => console.log('http://localhost:3000'));

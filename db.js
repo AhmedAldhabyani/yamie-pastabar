@@ -24,6 +24,30 @@ CREATE TABLE IF NOT EXISTS dishes (
   active INTEGER NOT NULL DEFAULT 1
 );`);
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  postcode TEXT NOT NULL,
+  huisnummer TEXT NOT NULL,
+  straat TEXT NOT NULL,
+  plaats TEXT NOT NULL,
+  distance_km REAL NOT NULL,
+  delivery_cost REAL NOT NULL,
+  total REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ontvangen'
+    CHECK (status IN ('ontvangen','in_keuken','klaar','onderweg','bezorgd')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS order_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  dish_id INTEGER NOT NULL REFERENCES dishes(id),
+  name TEXT NOT NULL,
+  price REAL NOT NULL,
+  quantity INTEGER NOT NULL
+);`);
+
 if (db.prepare('SELECT COUNT(*) c FROM users').get().c === 0) {
   const addUser = db.prepare('INSERT INTO users (name, username, password_hash, role) VALUES (?,?,?,?)');
   addUser.run('Eigenaar', 'eigenaar1', bcrypt.hashSync('eigenaar123', 10), 'eigenaar');
