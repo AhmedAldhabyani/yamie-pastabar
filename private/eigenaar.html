@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>Eigenaar - Yamie Pastabar</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <h1 id="hello"></h1>
+  <button onclick="logout()">Uitloggen</button>
+
+  <div class="box">
+    <h2>Gerecht toevoegen</h2>
+    <input id="nName" placeholder="Naam">
+    <input id="nPrice" type="number" step="0.01" placeholder="Prijs">
+    <input id="nImg" placeholder="Afbeelding-URL (optioneel)">
+    <select id="nCat"></select>
+    <button onclick="addDish()">Toevoegen</button>
+    <p id="dError" class="error"></p>
+  </div>
+
+  <h2>Menu beheren</h2>
+  <div id="dishes"></div>
+
+  <div class="box">
+    <h2>Medewerker-account maken</h2>
+    <input id="sName" placeholder="Naam">
+    <input id="sUser" placeholder="Gebruikersnaam">
+    <input id="sPass" type="password" placeholder="Wachtwoord (min. 6)">
+    <select id="sRole"><option value="keuken">Keuken</option><option value="bezorger">Bezorger</option></select>
+    <button onclick="addStaff()">Aanmaken</button>
+    <p id="sMsg"></p>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    let cats = [];
+    showGreeting(document.getElementById('hello'));
+
+    function catOptions(sel) {
+      return cats.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    }
+
+    function row(d) {
+      return `<div class="dish edit" data-id="${d.id}">
+        <input class="name" value="${esc(d.name)}">
+        <input class="price" type="number" step="0.01" value="${d.price}" style="width:80px">
+        <input class="imgurl" placeholder="Afbeelding-URL" value="${esc(d.image_url)}">
+        <select class="cat">${catOptions(d.category_id)}</select>
+        <label><input class="active" type="checkbox" ${d.active ? 'checked' : ''}> Zichtbaar</label>
+        <button onclick="saveDish(${d.id}, this)">Opslaan</button>
+      </div>`;
+    }
+
+    async function load() {
+      cats = await api('/api/categories');
+      document.getElementById('nCat').innerHTML = catOptions();
+      const dishes = await api('/api/menu/all');
+      document.getElementById('dishes').innerHTML = dishes.map(row).join('');
+    }
+
+    async function addDish() {
+      try {
+        await api('/api/dishes', 'POST', {
+          name: document.getElementById('nName').value,
+          price: document.getElementById('nPrice').value,
+          image_url: document.getElementById('nImg').value,
+          category_id: document.getElementById('nCat').value,
+          active: true
+        });
+        document.getElementById('dError').textContent = '';
+        ['nName', 'nPrice', 'nImg'].forEach(id => document.getElementById(id).value = '');
+        load();
+      } catch (e) { document.getElementById('dError').textContent = e.message; }
+    }
+
+    async function saveDish(id, btn) {
+      const r = btn.closest('.edit');
+      try {
+        await api('/api/dishes/' + id, 'PUT', {
+          name: r.querySelector('.name').value,
+          price: r.querySelector('.price').value,
+          image_url: r.querySelector('.imgurl').value,
+          category_id: r.querySelector('.cat').value,
+          active: r.querySelector('.active').checked
+        });
+        btn.textContent = 'Opgeslagen!';
+        setTimeout(() => btn.textContent = 'Opslaan', 1200);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function addStaff() {
+      const msg = document.getElementById('sMsg');
+      try {
+        const u = await api('/api/staff', 'POST', {
+          name: document.getElementById('sName').value,
+          username: document.getElementById('sUser').value,
+          password: document.getElementById('sPass').value,
+          role: document.getElementById('sRole').value
+        });
+        msg.className = ''; msg.textContent = 'Account aangemaakt voor ' + u.username;
+      } catch (e) { msg.className = 'error'; msg.textContent = e.message; }
+    }
+
+    load();
+  </script>
+</body>
+</html>

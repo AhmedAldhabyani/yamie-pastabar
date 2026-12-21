@@ -3,73 +3,72 @@
 <head>
   <meta charset="UTF-8">
   <title>Yamie Pastabar</title>
-  <style>
-    body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
-    .dish { border-bottom: 1px solid #ddd; padding: .6rem 0; display: flex; justify-content: space-between; }
-    input, button { padding: .5rem; margin: .2rem 0; }
-    #error { color: red; }
-  </style>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <h1>Yamie Pastabar</h1>
 
-  <div id="loginBox">
-    <h2>Inloggen</h2>
-    <input id="username" placeholder="Gebruikersnaam"><br>
-    <input id="password" type="password" placeholder="Wachtwoord"><br>
-    <button onclick="login()">Inloggen</button>
-    <p id="error"></p>
+  <div id="guest">
+    <div class="box">
+      <h2>Inloggen</h2>
+      <input id="lUser" placeholder="Gebruikersnaam"><br>
+      <input id="lPass" type="password" placeholder="Wachtwoord"><br>
+      <button onclick="login()">Inloggen</button>
+      <p id="lError" class="error"></p>
+    </div>
+    <div class="box">
+      <h2>Account maken</h2>
+      <input id="rName" placeholder="Naam"><br>
+      <input id="rUser" placeholder="Gebruikersnaam"><br>
+      <input id="rPass" type="password" placeholder="Wachtwoord (min. 6 tekens)"><br>
+      <button onclick="register()">Account maken</button>
+      <p id="rError" class="error"></p>
+    </div>
   </div>
 
-  <div id="userBox" hidden>
-    <p>Ingelogd als <b id="who"></b> (<span id="role"></span>)
+  <div id="member" class="box" hidden>
+    <p>Hoi <b id="who"></b>! <a id="myScreen" href="#">Naar mijn scherm</a>
       <button onclick="logout()">Uitloggen</button></p>
-    <p id="roleInfo"></p>
   </div>
 
   <h2>Menu</h2>
   <div id="menu"></div>
 
+  <script src="/app.js"></script>
   <script>
-    async function loadMenu() {
-      const dishes = await (await fetch('/api/menu')).json();
-      document.getElementById('menu').innerHTML = dishes.map(d =>
-        `<div class="dish"><div><b>${d.name}</b><br>${d.description}</div><div>€${d.price.toFixed(2)}</div></div>`
-      ).join('');
-    }
-
-    async function loadMe() {
-      const user = await (await fetch('/api/me')).json();
-      document.getElementById('loginBox').hidden = !!user;
-      document.getElementById('userBox').hidden = !user;
-      if (user) {
-        document.getElementById('who').textContent = user.username;
-        document.getElementById('role').textContent = user.role;
-        const info = { klant: 'Je kunt straks bestellen.', keuken: 'Je ziet straks de bestellingen.', bezorger: 'Je ziet straks de bezorgingen.' };
-        document.getElementById('roleInfo').textContent = info[user.role];
+    async function init() {
+      const me = await api('/api/me');
+      document.getElementById('guest').hidden = !!me;
+      document.getElementById('member').hidden = !me;
+      if (me) {
+        document.getElementById('who').textContent = me.name;
+        document.getElementById('myScreen').href = '/scherm/' + me.role;
       }
+      renderMenu(document.getElementById('menu'));
     }
 
     async function login() {
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: document.getElementById('username').value,
-          password: document.getElementById('password').value
-        })
-      });
-      document.getElementById('error').textContent = res.ok ? '' : (await res.json()).error;
-      loadMe();
+      try {
+        const u = await api('/api/login', 'POST', {
+          username: document.getElementById('lUser').value,
+          password: document.getElementById('lPass').value
+        });
+        location.href = '/scherm/' + u.role;
+      } catch (e) { document.getElementById('lError').textContent = e.message; }
     }
 
-    async function logout() {
-      await fetch('/api/logout', { method: 'POST' });
-      loadMe();
+    async function register() {
+      try {
+        const u = await api('/api/register', 'POST', {
+          name: document.getElementById('rName').value,
+          username: document.getElementById('rUser').value,
+          password: document.getElementById('rPass').value
+        });
+        location.href = '/scherm/' + u.role;
+      } catch (e) { document.getElementById('rError').textContent = e.message; }
     }
 
-    loadMenu();
-    loadMe();
+    init();
   </script>
 </body>
 </html>
