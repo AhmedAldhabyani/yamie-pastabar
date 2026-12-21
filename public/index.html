@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>Yamie Pastabar</title>
+  <style>
+    body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
+    .dish { border-bottom: 1px solid #ddd; padding: .6rem 0; display: flex; justify-content: space-between; }
+    input, button { padding: .5rem; margin: .2rem 0; }
+    #error { color: red; }
+  </style>
+</head>
+<body>
+  <h1>Yamie Pastabar</h1>
+
+  <div id="loginBox">
+    <h2>Inloggen</h2>
+    <input id="username" placeholder="Gebruikersnaam"><br>
+    <input id="password" type="password" placeholder="Wachtwoord"><br>
+    <button onclick="login()">Inloggen</button>
+    <p id="error"></p>
+  </div>
+
+  <div id="userBox" hidden>
+    <p>Ingelogd als <b id="who"></b> (<span id="role"></span>)
+      <button onclick="logout()">Uitloggen</button></p>
+    <p id="roleInfo"></p>
+  </div>
+
+  <h2>Menu</h2>
+  <div id="menu"></div>
+
+  <script>
+    async function loadMenu() {
+      const dishes = await (await fetch('/api/menu')).json();
+      document.getElementById('menu').innerHTML = dishes.map(d =>
+        `<div class="dish"><div><b>${d.name}</b><br>${d.description}</div><div>€${d.price.toFixed(2)}</div></div>`
+      ).join('');
+    }
+
+    async function loadMe() {
+      const user = await (await fetch('/api/me')).json();
+      document.getElementById('loginBox').hidden = !!user;
+      document.getElementById('userBox').hidden = !user;
+      if (user) {
+        document.getElementById('who').textContent = user.username;
+        document.getElementById('role').textContent = user.role;
+        const info = { klant: 'Je kunt straks bestellen.', keuken: 'Je ziet straks de bestellingen.', bezorger: 'Je ziet straks de bezorgingen.' };
+        document.getElementById('roleInfo').textContent = info[user.role];
+      }
+    }
+
+    async function login() {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value,
+          password: document.getElementById('password').value
+        })
+      });
+      document.getElementById('error').textContent = res.ok ? '' : (await res.json()).error;
+      loadMe();
+    }
+
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
+      loadMe();
+    }
+
+    loadMenu();
+    loadMe();
+  </script>
+</body>
+</html>
