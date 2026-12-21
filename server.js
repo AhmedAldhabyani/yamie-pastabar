@@ -267,4 +267,7 @@ app.get('/api/mijn-bestellingen', requireRole('klant'), (req, res) => {
   res.json(orders.map(o => ({ ...o, items: getItems.all(o.id) })));
 });
 
+// ---------- Keuken en bezorger ----------
+require('./werk')(app, db, requireRole);
+
 app.listen(3000, () => console.log('http://localhost:3000'));

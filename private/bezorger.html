@@ -4,14 +4,62 @@
   <meta charset="UTF-8">
   <title>Bezorger - Yamie Pastabar</title>
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .status { display: inline-block; padding: .1rem .6rem; border-radius: 999px; background: #e8eefc; }
+    .small { color: #666; font-size: .9rem; }
+  </style>
 </head>
 <body>
   <h1 id="hello"></h1>
   <button onclick="logout()">Uitloggen</button>
-  <p>Hier komen in stap 2 de bezorgingen.</p>
+
+  <h2>Bezorgingen</h2>
+  <p id="msg" class="error"></p>
+  <div id="orders"></div>
+
   <script src="/app.js"></script>
   <script>
-    showGreeting(document.getElementById('hello'));
+    const $ = id => document.getElementById(id);
+    const eur = n => '€' + Number(n).toFixed(2).replace('.', ',');
+    const LABEL = { klaar: 'Klaar om op te halen', onderweg: 'Onderweg' };
+    const ACTION = { klaar: 'Breng weg (onderweg)', onderweg: 'Zet op bezorgd' };
+
+    showGreeting($('hello'));
+
+    async function load() {
+      try {
+        const orders = await api('/api/bezorger/bestellingen');
+        $('orders').innerHTML = orders.length === 0
+          ? '<p class="small">Geen bestellingen om te bezorgen.</p>'
+          : orders.map(o => `
+            <div class="box">
+              <b>Bestelling #${o.id}</b>
+              <span class="status">${LABEL[o.status]}</span>
+              <p>
+                <b>${esc(o.straat)} ${esc(o.huisnummer)}</b><br>
+                ${esc(o.postcode)} ${esc(o.plaats)}<br>
+                <span class="small">${String(o.distance_km).replace('.', ',')} km op de fiets · voor ${esc(o.klant)}</span>
+              </p>
+              <ul>${o.items.map(i => `<li>${i.quantity} × ${esc(i.name)}</li>`).join('')}</ul>
+              <button onclick="next(${o.id})">${ACTION[o.status]}</button>
+            </div>`).join('');
+      } catch (e) {
+        $('msg').textContent = e.message;
+      }
+    }
+
+    async function next(id) {
+      $('msg').textContent = '';
+      try {
+        await api(`/api/bezorger/bestellingen/${id}/volgende`, 'POST');
+      } catch (e) {
+        $('msg').textContent = e.message;
+      }
+      load();
+    }
+
+    load();
+    setInterval(load, 5000); // klare bestellingen verschijnen vanzelf
   </script>
 </body>
 </html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>Keuken - Yamie Pastabar</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .status { display: inline-block; padding: .1rem .6rem; border-radius: 999px; background: #e8eefc; }
+    .small { color: #666; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1 id="hello"></h1>
+  <button onclick="logout()">Uitloggen</button>
+
+  <h2>Bestellingen</h2>
+  <p id="msg" class="error"></p>
+  <div id="orders"></div>
+
+  <script src="/app.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const LABEL = { ontvangen: 'Nieuw', in_keuken: 'In de keuken' };
+    const ACTION = { ontvangen: 'Start met maken', in_keuken: 'Zet op klaar' };
+
+    showGreeting($('hello'));
+
+    async function load() {
+      try {
+        const orders = await api('/api/keuken/bestellingen');
+        $('orders').innerHTML = orders.length === 0
+          ? '<p class="small">Geen bestellingen om te maken.</p>'
+          : orders.map(o => `
+            <div class="box">
+              <b>Bestelling #${o.id}</b>
+              <span class="status">${LABEL[o.status]}</span>
+              <div class="small">Besteld door ${esc(o.klant)}</div>
+              <ul>${o.items.map(i => `<li>${i.quantity} × ${esc(i.name)}</li>`).join('')}</ul>
+              <button onclick="next(${o.id})">${ACTION[o.status]}</button>
+            </div>`).join('');
+      } catch (e) {
+        $('msg').textContent = e.message;
+      }
+    }
+
+    async function next(id) {
+      $('msg').textContent = '';
+      try {
+        await api(`/api/keuken/bestellingen/${id}/volgende`, 'POST');
+      } catch (e) {
+        $('msg').textContent = e.message;
+      }
+      load();
+    }
+
+    load();
+    setInterval(load, 5000); // nieuwe bestellingen verschijnen vanzelf
+  </script>
+</body>
+</html>
