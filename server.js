@@ -199,4 +199,72 @@ app.get('/api/adres', requireRole('klant'), async (req, res) => {
   res.json({ postcode, huisnummer, straat, plaats, distance_km: r.distance_km, delivery_cost: r.delivery_cost });
 });
 
+// ---------- Bestellen ----------
+app.post('/api/orders', requireRole('klant'), async (req, res) => {
+  try {
+    const { items, postcode, huisnummer } = req.body;
+    if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
+      return res.status(400).json({ error: 'Je winkelmand is leeg.' });
+    }
+
+    // Gerechten controleren, met de prijzen uit de database
+    const lines = [];
+    const unavailable = [];
+    for (const it of items) {
+      const quantity = Number(it.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+        return res.status(400).json({ error: 'Ongeldig aantal.' });
+      }
+      const dish = db.prepare('SELECT * FROM dishes WHERE id = ?').get(Number(it.dish_id));
+      if (!dish || !dish.active) {
+        unavailable.push({ dish_id: Number(it.dish_id), name: dish ? dish.name : 'Onbekend gerecht' });
+      } else {
+        lines.push({ dish, quantity });
+      }
+    }
+    if (unavailable.length > 0) {
+      return res.status(409).json({
+        error: 'Niet meer beschikbaar: ' + unavailable.map(u => u.name).join(', ') + '. Haal dit uit je winkelmand.',
+        unavailable
+      });
+    }
+
+    // Adres en bezorgkosten opnieuw berekenen op de server
+    const q = await quote(postcode, huisnummer);
+    if (q.error) return res.status(q.status).json({ error: q.error });
+
+    const cents = lines.reduce((sum, l) => sum + Math.round(l.dish.price * 100) * l.quantity, 0);
+    const subtotal = cents / 100;
+    const total = Math.round((subtotal + q.delivery_cost) * 100) / 100;
+
+    const insertOrder = db.prepare(`INSERT INTO orders
+      (user_id, postcode, huisnummer, straat, plaats, distance_km, delivery_cost, total)
+      VALUES (?,?,?,?,?,?,?,?)`);
+    const insertItem = db.prepare(
+      'INSERT INTO order_items (order_id, dish_id, name, price, quantity) VALUES (?,?,?,?,?)');
+
+    const placeOrder = db.transaction(() => {
+      const info = insertOrder.run(
+        req.session.user.id, q.address.postcode, String(q.address.huisnummer),
+        q.address.straat, q.address.plaats, q.distance_km, q.delivery_cost, total);
+      for (const l of lines) {
+        insertItem.run(info.lastInsertRowid, l.dish.id, l.dish.name, l.dish.price, l.quantity);
+      }
+      return info.lastInsertRowid;
+    });
+
+    const id = placeOrder();
+    res.json({ id, subtotal, delivery_cost: q.delivery_cost, total, status: 'ontvangen' });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Er ging iets mis bij het plaatsen van je bestelling.' });
+  }
+});
+
+app.get('/api/mijn-bestellingen', requireRole('klant'), (req, res) => {
+  const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(req.session.user.id);
+  const getItems = db.prepare('SELECT name, price, quantity FROM order_items WHERE order_id = ?');
+  res.json(orders.map(o => ({ ...o, items: getItems.all(o.id) })));
+});
+
 app.listen(3000, () => console.log('http://localhost:3000'));

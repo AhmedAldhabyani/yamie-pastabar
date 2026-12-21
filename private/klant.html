@@ -4,17 +4,210 @@
   <meta charset="UTF-8">
   <title>Yamie Pastabar</title>
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .cart-line { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-bottom: 1px solid #eee; }
+    .cart-line .name { flex: 1; }
+    .status { display: inline-block; padding: .1rem .6rem; border-radius: 999px; background: #e8eefc; }
+    .ok { color: green; }
+    .small { color: #666; font-size: .9rem; }
+  </style>
 </head>
 <body>
   <h1 id="hello"></h1>
   <button onclick="logout()">Uitloggen</button>
-  <p>Je kunt straks bestellen.</p>
+
   <h2>Menu</h2>
   <div id="menu"></div>
+
+  <div class="box">
+    <h2>Winkelmand</h2>
+    <div id="cart"></div>
+    <p>Gerechten: <b id="subtotal">€0,00</b></p>
+
+    <h3>Bezorgadres</h3>
+    <input id="postcode" placeholder="Postcode (1012JS)" size="14" oninput="resetAddress()">
+    <input id="huisnummer" placeholder="Huisnummer" size="10" oninput="resetAddress()">
+    <button onclick="checkAddress()">Controleer adres</button>
+    <p id="addrInfo"></p>
+    <p id="addrError" class="error"></p>
+
+    <p>Bezorgkosten: <b id="delivery">-</b></p>
+    <p>Totaal: <b id="total">€0,00</b></p>
+    <button id="orderBtn" onclick="placeOrder()" disabled>Bestellen</button>
+    <p id="orderMsg"></p>
+  </div>
+
+  <h2>Mijn bestellingen</h2>
+  <div id="orders"></div>
+
   <script src="/app.js"></script>
   <script>
-    showGreeting(document.getElementById('hello'));
-    renderMenu(document.getElementById('menu'));
+    const $ = id => document.getElementById(id);
+    const eur = n => '€' + Number(n).toFixed(2).replace('.', ',');
+    const STATUS = {
+      ontvangen: 'Ontvangen',
+      in_keuken: 'In de keuken',
+      klaar: 'Klaar, wacht op bezorger',
+      onderweg: 'Onderweg',
+      bezorgd: 'Bezorgd'
+    };
+
+    let menu = [];        // gerechten die nu op het menu staan
+    let cart = {};        // gerecht-id -> aantal
+    let delivery = null;  // { cost } zodra het adres is gecontroleerd
+
+    showGreeting($('hello'));
+
+    // ---------- Menu ----------
+    async function loadMenu() {
+      const old = menu;
+      menu = await api('/api/menu');
+
+      // Gerechten die niet meer op het menu staan uit de winkelmand halen
+      const removed = [];
+      for (const id of Object.keys(cart)) {
+        if (!menu.find(d => d.id === Number(id))) {
+          const was = old.find(d => d.id === Number(id));
+          removed.push(was ? was.name : 'Een gerecht');
+          delete cart[id];
+        }
+      }
+      if (removed.length > 0) {
+        $('orderMsg').className = 'error';
+        $('orderMsg').textContent = removed.join(', ') + ' staat niet meer op het menu en is uit je winkelmand gehaald.';
+      }
+      renderMenuList();
+      renderCart();
+    }
+
+    function renderMenuList() {
+      const groups = {};
+      menu.forEach(d => (groups[d.category] ||= []).push(d));
+      $('menu').innerHTML = Object.entries(groups).map(([cat, list]) =>
+        `<h3>${esc(cat)}</h3>` + list.map(d => `
+          <div class="dish">
+            <div class="img">${d.image_url ? `<img src="${esc(d.image_url)}" alt="">` : '🍝'}</div>
+            <div class="info"><b>${esc(d.name)}</b></div>
+            <div>${eur(d.price)}</div>
+            <button onclick="change(${d.id}, 1)">+ Toevoegen</button>
+          </div>`).join('')
+      ).join('');
+    }
+
+    // ---------- Winkelmand ----------
+    function change(id, delta) {
+      const n = (cart[id] || 0) + delta;
+      if (n <= 0) delete cart[id];
+      else cart[id] = Math.min(n, 20);
+      renderCart();
+    }
+
+    function subtotal() {
+      let cents = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const d = menu.find(x => x.id === Number(id));
+        if (d) cents += Math.round(d.price * 100) * qty;
+      }
+      return cents / 100;
+    }
+
+    function renderCart() {
+      const ids = Object.keys(cart);
+      $('cart').innerHTML = ids.length === 0
+        ? '<p class="small">Je winkelmand is leeg.</p>'
+        : ids.map(id => {
+            const d = menu.find(x => x.id === Number(id));
+            return `<div class="cart-line">
+              <span class="name">${esc(d.name)}</span>
+              <button onclick="change(${d.id}, -1)">−</button>
+              <b>${cart[id]}</b>
+              <button onclick="change(${d.id}, 1)">+</button>
+              <span>${eur(d.price * cart[id])}</span>
+            </div>`;
+          }).join('');
+      updateTotals();
+    }
+
+    function updateTotals() {
+      const sub = subtotal();
+      const empty = Object.keys(cart).length === 0;
+      $('subtotal').textContent = eur(sub);
+      if (delivery && !empty) {
+        $('delivery').textContent = eur(delivery.cost);
+        $('total').textContent = eur(Math.round((sub + delivery.cost) * 100) / 100);
+      } else {
+        $('delivery').textContent = '-';
+        $('total').textContent = eur(sub);
+      }
+      $('orderBtn').disabled = !(!empty && delivery);
+    }
+
+    // ---------- Adres ----------
+    function resetAddress() {
+      delivery = null;
+      $('addrInfo').textContent = '';
+      $('addrError').textContent = '';
+      updateTotals();
+    }
+
+    async function checkAddress() {
+      resetAddress();
+      try {
+        const a = await api('/api/adres?postcode=' + encodeURIComponent($('postcode').value)
+          + '&huisnummer=' + encodeURIComponent($('huisnummer').value));
+        delivery = { cost: a.delivery_cost };
+        $('addrInfo').textContent = `${a.straat} ${a.huisnummer}, ${a.postcode} ${a.plaats} - `
+          + `${String(a.distance_km).replace('.', ',')} km op de fiets`;
+      } catch (e) {
+        $('addrError').textContent = e.message;
+      }
+      updateTotals();
+    }
+
+    // ---------- Bestellen ----------
+    async function placeOrder() {
+      $('orderBtn').disabled = true;
+      $('orderMsg').className = '';
+      $('orderMsg').textContent = 'Bezig met bestellen...';
+      try {
+        const items = Object.entries(cart).map(([id, quantity]) => ({ dish_id: Number(id), quantity }));
+        const o = await api('/api/orders', 'POST', {
+          items,
+          postcode: $('postcode').value,
+          huisnummer: $('huisnummer').value
+        });
+        cart = {};
+        renderCart();
+        $('orderMsg').className = 'ok';
+        $('orderMsg').textContent = `Bedankt! Je bestelling #${o.id} is ontvangen. Totaal ${eur(o.total)}.`;
+        loadOrders();
+      } catch (e) {
+        await loadMenu(); // haalt gerechten die uit staan uit de winkelmand
+        $('orderMsg').className = 'error';
+        $('orderMsg').textContent = e.message;
+      }
+      updateTotals();
+    }
+
+    // ---------- Mijn bestellingen ----------
+    async function loadOrders() {
+      try {
+        const orders = await api('/api/mijn-bestellingen');
+        $('orders').innerHTML = orders.length === 0
+          ? '<p class="small">Je hebt nog niets besteld.</p>'
+          : orders.map(o => `
+            <div class="box">
+              <b>Bestelling #${o.id}</b> <span class="status">${STATUS[o.status] || esc(o.status)}</span>
+              <div class="small">${esc(o.straat)} ${esc(o.huisnummer)}, ${esc(o.plaats)}</div>
+              <ul>${o.items.map(i => `<li>${i.quantity} × ${esc(i.name)}</li>`).join('')}</ul>
+              <div>Bezorgkosten ${eur(o.delivery_cost)} · Totaal <b>${eur(o.total)}</b></div>
+            </div>`).join('');
+      } catch (e) { /* bij een korte storing blijft de oude lijst staan */ }
+    }
+
+    loadMenu();
+    loadOrders();
+    setInterval(loadOrders, 10000); // status ververst zichzelf elke 10 seconden
   </script>
 </body>
 </html>
