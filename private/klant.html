@@ -182,9 +182,12 @@
         $('orderMsg').textContent = `Bedankt! Je bestelling #${o.id} is ontvangen. Totaal ${eur(o.total)}.`;
         loadOrders();
       } catch (e) {
-        await loadMenu(); // haalt gerechten die uit staan uit de winkelmand
-        $('orderMsg').className = 'error';
-        $('orderMsg').textContent = e.message;
+        $('orderMsg').textContent = '';
+        await loadMenu(); // zet zelf een melding als er gerechten uit de winkelmand zijn gehaald
+        if (!$('orderMsg').textContent) {
+          $('orderMsg').className = 'error';
+          $('orderMsg').textContent = e.message;
+        }
       }
       updateTotals();
     }
