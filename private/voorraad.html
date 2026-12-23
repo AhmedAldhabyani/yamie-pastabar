@@ -11,6 +11,10 @@
     .stock { min-width: 90px; }
     .small { color: #666; font-size: .9rem; }
     .ok { color: green; }
+    .warn { background: #fff4d6; color: #7a5200; padding: .7rem 1rem; border-radius: 8px; margin: .5rem 0 1rem; }
+    .tag { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .85rem; font-weight: normal; }
+    .tag.low { background: #fff4d6; color: #7a5200; }
+    .tag.empty { background: #fde8e8; color: #a11; }
   </style>
 </head>
 <body>
@@ -21,11 +25,18 @@
   </div>
   <button onclick="logout()">Uitloggen</button>
 
+  <div id="lowBox"></div>
+
   <div class="box">
     <h2>Nieuw ingrediënt</h2>
-    <p class="small">Typ de streepjescode (het nummer onder de streepjes) en klik op Zoek. De naam wordt dan vanzelf ingevuld. Kent Open Food Facts het nummer niet, typ dan zelf de naam.</p>
+    <p class="small">Typ de streepjescode (het nummer onder de streepjes) en klik op Zoek, of scan hem met de camera. De naam wordt dan vanzelf ingevuld. Kent Open Food Facts het nummer niet, typ dan zelf de naam.</p>
     <input id="nCode" placeholder="Streepjescode (bijvoorbeeld 3017620422003)" size="34">
     <button onclick="lookup()">Zoek</button>
+    <button onclick="startScan()">Scan met camera</button>
+    <div id="scanBox" style="display:none; margin:.5rem 0">
+      <video id="video" playsinline muted style="width:100%; max-width:420px; border-radius:8px; background:#000"></video>
+      <div><button onclick="stopScan()">Stoppen</button> <span id="scanMsg" class="small"></span></div>
+    </div>
     <br>
     <input id="nName" placeholder="Naam" size="34">
     <input id="nStock" type="number" min="0" step="1" placeholder="Hoeveel is er?" style="width:130px">
@@ -39,6 +50,7 @@
   <script src="/app.js"></script>
   <script>
     const $ = id => document.getElementById(id);
+    const LOW = 10; // vanaf dit aantal of minder is een ingrediënt "bijna op"
     showGreeting($('hello'));
 
     function msg(text, ok) {
@@ -46,13 +58,27 @@
       $('nMsg').textContent = text;
     }
 
+    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
     async function load() {
       const list = await api('/api/ingredienten');
+
+      // Waarschuwing bovenaan: wat is op, en wat is bijna op?
+      const empty = list.filter(i => i.stock === 0);
+      const low = list.filter(i => i.stock > 0 && i.stock <= LOW);
+      $('lowBox').innerHTML = (empty.length + low.length) === 0 ? '' : `
+        <div class="warn">
+          ${empty.length ? `<div><b>Op:</b> ${empty.map(i => esc(cap(i.name))).join(', ')}</div>` : ''}
+          ${low.length ? `<div><b>Bijna op:</b> ${low.map(i => esc(cap(i.name)) + ' (nog ' + i.stock + ')').join(', ')}</div>` : ''}
+        </div>`;
+
       $('list').innerHTML = list.length === 0
         ? '<p class="small">Er zijn nog geen ingrediënten.</p>'
         : list.map(i => `
           <div class="hrow" data-id="${i.id}">
-            <span class="naam">${esc(i.name)}${i.barcode ? `<div class="small">${esc(i.barcode)}</div>` : ''}</span>
+            <span class="naam">${esc(i.name)}
+              ${i.stock === 0 ? '<span class="tag empty">Op</span>' : (i.stock <= LOW ? '<span class="tag low">Bijna op</span>' : '')}
+              ${i.barcode ? `<div class="small">${esc(i.barcode)}</div>` : ''}</span>
             <span class="stock">Voorraad: <b>${i.stock}</b></span>
             <input class="amount" type="number" min="1" step="1" placeholder="Levering" style="width:100px">
             <button onclick="levering(${i.id}, this)">Bijtellen</button>
@@ -103,6 +129,78 @@
         await api('/api/ingredienten/' + id + '/levering', 'POST', { amount });
         load();
       } catch (e) { alert(e.message); }
+    }
+
+    // ---------- Streepjescode scannen met de camera ----------
+    // Eerst proberen we de scanner die de browser zelf heeft. Heeft de browser die niet,
+    // dan laden we een kleine scanner-bibliotheek (ZXing) van internet.
+    let scanStream = null, scanTimer = null, zxingReader = null, scanDone = false;
+
+    function loadZxing() {
+      return new Promise((resolve, reject) => {
+        if (window.ZXing) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('scanner niet geladen'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function startScan() {
+      scanDone = false;
+      $('scanBox').style.display = 'block';
+      $('scanMsg').textContent = 'Camera starten...';
+      const video = $('video');
+      try {
+        let detector = null;
+        if ('BarcodeDetector' in window) {
+          try { detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }); }
+          catch (e) { detector = null; }
+        }
+        if (detector) {
+          scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          video.srcObject = scanStream;
+          await video.play();
+          $('scanMsg').textContent = 'Houd de streepjescode voor de camera.';
+          scanTimer = setInterval(async () => {
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length > 0) scanFound(codes[0].rawValue);
+            } catch (e) { /* een mislukte poging, we proberen het zo weer */ }
+          }, 400);
+        } else {
+          await loadZxing();
+          zxingReader = new ZXing.BrowserMultiFormatReader();
+          $('scanMsg').textContent = 'Houd de streepjescode voor de camera.';
+          zxingReader.decodeFromVideoDevice(null, 'video', result => {
+            if (result) scanFound(result.getText());
+          }).catch(() => {});
+        }
+      } catch (e) {
+        stopScan();
+        const why = e && e.name === 'NotAllowedError' ? 'je hebt geen toestemming gegeven voor de camera'
+          : e && e.name === 'NotFoundError' ? 'er is geen camera gevonden'
+          : 'de scanner kon niet starten';
+        msg('Scannen lukt niet: ' + why + '. Typ de streepjescode zelf in.', false);
+      }
+    }
+
+    function stopScan() {
+      clearInterval(scanTimer);
+      scanTimer = null;
+      if (zxingReader) { try { zxingReader.reset(); } catch (e) {} zxingReader = null; }
+      if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+      $('video').srcObject = null;
+      $('scanBox').style.display = 'none';
+    }
+
+    function scanFound(code) {
+      if (scanDone) return;
+      scanDone = true;
+      stopScan();
+      $('nCode').value = code;
+      lookup();
     }
 
     load();
