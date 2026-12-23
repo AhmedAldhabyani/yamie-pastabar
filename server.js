@@ -208,6 +208,9 @@ app.get('/api/adres', requireRole('klant'), async (req, res) => {
 // ---------- Openingstijden (stap 3) ----------
 const opening = require('./openingstijden')(app, db, requireRole);
 
+// ---------- Het weer (bonus stap 3) ----------
+require('./weer')(app);
+
 // ---------- Bestellen ----------
 app.post('/api/orders', requireRole('klant'), async (req, res) => {
   try {
@@ -285,7 +288,7 @@ app.post('/api/orders', requireRole('klant'), async (req, res) => {
 
 app.get('/api/mijn-bestellingen', requireRole('klant'), (req, res) => {
   const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(req.session.user.id);
-  const getItems = db.prepare('SELECT name, price, quantity FROM order_items WHERE order_id = ?');
+  const getItems = db.prepare('SELECT dish_id, name, price, quantity FROM order_items WHERE order_id = ?');
   res.json(orders.map(o => ({ ...o, items: getItems.all(o.id) })));
 });
 

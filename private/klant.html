@@ -14,6 +14,7 @@
     .banner.open { background: #e6f6e6; color: #1b6b1b; }
     .banner.closed { background: #fde8e8; color: #a11; }
     .banner .reason { display: block; font-weight: normal; font-size: .9rem; }
+    .weather { background: #fff4d6; color: #7a5200; padding: .6rem 1rem; border-radius: 8px; margin: .5rem 0; }
   </style>
 </head>
 <body>
@@ -21,6 +22,7 @@
   <button onclick="logout()">Uitloggen</button>
 
   <div id="openBanner" class="banner"></div>
+  <div id="weatherBox"></div>
 
   <h2>Menu</h2>
   <div id="menu"></div>
@@ -75,6 +77,15 @@
         b.innerHTML = esc(s.message) + (s.reason ? `<span class="reason">${esc(s.reason)}</span>` : '');
       } catch (e) { /* bij een korte storing blijft de oude melding staan */ }
       updateTotals();
+    }
+
+    // ---------- Het weer ----------
+    async function loadWeather() {
+      const proef = new URLSearchParams(location.search).get('proef');
+      try {
+        const w = await api('/api/weer' + (proef ? '?proef=' + encodeURIComponent(proef) : ''));
+        $('weatherBox').innerHTML = w.bad ? `<div class="weather">${esc(w.message)}</div>` : '';
+      } catch (e) { /* zonder weer werkt de website gewoon */ }
     }
 
     // ---------- Menu ----------
@@ -236,12 +247,14 @@
       } catch (e) { /* bij een korte storing blijft de oude lijst staan */ }
     }
 
+    loadWeather();
     loadOpen();
     loadMenu();
     loadOrders();
     setInterval(loadOrders, 10000); // status ververst zichzelf elke 10 seconden
     setInterval(loadOpen, 30000);   // openingstijden verversen elke 30 seconden
     setInterval(() => loadMenu().catch(() => {}), 30000); // uitverkocht verversen elke 30 seconden
+    setInterval(loadWeather, 5 * 60 * 1000); // het weer verversen elke 5 minuten
   </script>
 </body>
 </html>
