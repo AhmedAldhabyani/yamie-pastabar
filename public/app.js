@@ -19,17 +19,25 @@ function esc(s) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Wat de klant ziet als er iets op is: "Uitverkocht" of bijvoorbeeld "Parmezaan uitverkocht"
+function soldOutText(d) {
+  if (d.sold_out) return 'Uitverkocht';
+  return (d.missing || []).map(n => n.charAt(0).toUpperCase() + n.slice(1) + ' uitverkocht').join(', ');
+}
+
 async function renderMenu(el) {
   const dishes = await api('/api/menu');
   const groups = {};
   dishes.forEach(d => (groups[d.category] ||= []).push(d));
   el.innerHTML = Object.entries(groups).map(([cat, list]) =>
-    `<h3>${esc(cat)}</h3>` + list.map(d =>
-      `<div class="dish">
+    `<h3>${esc(cat)}</h3>` + list.map(d => {
+      const note = soldOutText(d);
+      return `<div class="dish">
         <div class="img">${d.image_url ? `<img src="${esc(d.image_url)}" alt="">` : '🍝'}</div>
-        <div class="info"><b>${esc(d.name)}</b></div>
+        <div class="info"><b>${esc(d.name)}</b>${note ? `<div class="soldout">${esc(note)}</div>` : ''}</div>
         <div>€${d.price.toFixed(2)}</div>
-      </div>`).join('')
+      </div>`;
+    }).join('')
   ).join('');
 }
 

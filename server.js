@@ -19,6 +19,9 @@ function requireRole(...roles) {
   };
 }
 
+// Stap 4: ingrediënten en voorraad
+const voorraad = require('./voorraad')(app, db, requireRole);
+
 function createUser(name, username, password, role) {
   name = String(name || '').trim();
   username = String(username || '').trim();
@@ -34,11 +37,14 @@ function createUser(name, username, password, role) {
 }
 
 // ---------- Menu ----------
+// Elk gerecht krijgt erbij: sold_out (hele gerecht uitverkocht) en missing (ingrediënten die op zijn)
 app.get('/api/menu', (req, res) => {
-  res.json(db.prepare(`
+  const status = voorraad.menuStatus();
+  const dishes = db.prepare(`
     SELECT d.id, d.name, d.price, d.image_url, c.name AS category
     FROM dishes d JOIN categories c ON c.id = d.category_id
-    WHERE d.active = 1 ORDER BY c.id, d.name`).all());
+    WHERE d.active = 1 ORDER BY c.id, d.name`).all();
+  res.json(dishes.map(d => ({ ...d, ...(status.get(d.id) || { sold_out: false, missing: [] }) })));
 });
 
 app.get('/api/categories', (req, res) => {
@@ -236,6 +242,15 @@ app.post('/api/orders', requireRole('klant'), async (req, res) => {
       });
     }
 
+    // Stap 4: is er genoeg voorraad? (Als alleen een ingrediënt op is, kan het gerecht nog wel besteld worden.)
+    const soldOut = voorraad.soldOutInOrder(lines);
+    if (soldOut.length > 0) {
+      return res.status(409).json({
+        error: 'Uitverkocht: ' + soldOut.map(u => u.name).join(', ') + '. Haal dit uit je winkelmand.',
+        unavailable: soldOut
+      });
+    }
+
     // Adres en bezorgkosten opnieuw berekenen op de server
     const q = await quote(postcode, huisnummer);
     if (q.error) return res.status(q.status).json({ error: q.error });
@@ -275,6 +290,6 @@ app.get('/api/mijn-bestellingen', requireRole('klant'), (req, res) => {
 });
 
 // ---------- Keuken en bezorger ----------
-require('./werk')(app, db, requireRole);
+require('./werk')(app, db, requireRole, voorraad);
 
 app.listen(3000, () => console.log('http://localhost:3000'));

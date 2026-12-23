@@ -66,6 +66,25 @@ CREATE TABLE IF NOT EXISTS day_overrides (
   reason TEXT NOT NULL
 );`);
 
+// Stap 4: voorraad
+// when_out: wat gebeurt er als dit ingredient op is?
+//   'dish'       = het hele gerecht is uitverkocht (standaard)
+//   'ingredient' = alleen dit ingredient is weg, bestellen kan nog
+db.exec(`
+CREATE TABLE IF NOT EXISTS ingredients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  barcode TEXT UNIQUE,
+  stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)
+);
+CREATE TABLE IF NOT EXISTS dish_ingredients (
+  dish_id INTEGER NOT NULL REFERENCES dishes(id),
+  ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  when_out TEXT NOT NULL DEFAULT 'dish' CHECK (when_out IN ('dish','ingredient')),
+  PRIMARY KEY (dish_id, ingredient_id)
+);`);
+
 if (db.prepare('SELECT COUNT(*) c FROM opening_hours').get().c === 0) {
   const addHours = db.prepare('INSERT INTO opening_hours (weekday, closed, open_time, close_time) VALUES (?,?,?,?)');
   for (let d = 1; d <= 7; d++) addHours.run(d, 0, '16:00', '22:00');

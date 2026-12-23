@@ -1,5 +1,5 @@
 // Routes voor keuken en bezorger: bestellingen bekijken en de status verder zetten
-module.exports = function (app, db, requireRole) {
+module.exports = function (app, db, requireRole, voorraad) {
   const getItems = db.prepare('SELECT name, quantity FROM order_items WHERE order_id = ?');
 
   // Welke status ziet welke rol, en wat is de volgende status
@@ -28,7 +28,12 @@ module.exports = function (app, db, requireRole) {
       if (!order) return res.status(404).json({ error: 'Bestelling niet gevonden.' });
       const next = NEXT[role][order.status];
       if (!next) return res.status(409).json({ error: 'Deze bestelling kan nu niet verder.' });
-      db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, order.id);
+
+      // Status en voorraad in één keer: of allebei lukt, of geen van beide
+      db.transaction(() => {
+        db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, order.id);
+        if (next === 'bezorgd') voorraad.deductForOrder(order.id);
+      })();
       res.json({ id: order.id, status: next });
     });
   }

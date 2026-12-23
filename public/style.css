@@ -7,3 +7,4 @@ body { font-family: sans-serif; max-width: 750px; margin: 2rem auto; padding: 0 
 input, select, button { padding: .5rem; margin: .2rem 0; }
 .error { color: red; }
 .box { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.soldout { color: #a11; font-size: .9rem; font-weight: bold; }

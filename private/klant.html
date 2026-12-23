@@ -58,7 +58,7 @@
       bezorgd: 'Bezorgd'
     };
 
-    let menu = [];        // gerechten die nu op het menu staan
+    let menu = [];        // gerechten die nu op het menu staan (ook uitverkochte)
     let cart = {};        // gerecht-id -> aantal
     let delivery = null;  // { cost } zodra het adres is gecontroleerd
     let isOpen = false;   // is de zaak nu open? (komt van de server)
@@ -82,18 +82,19 @@
       const old = menu;
       menu = await api('/api/menu');
 
-      // Gerechten die niet meer op het menu staan uit de winkelmand halen
+      // Gerechten die van het menu zijn of uitverkocht zijn, uit de winkelmand halen
       const removed = [];
       for (const id of Object.keys(cart)) {
-        if (!menu.find(d => d.id === Number(id))) {
+        const now = menu.find(d => d.id === Number(id));
+        if (!now || now.sold_out) {
           const was = old.find(d => d.id === Number(id));
-          removed.push(was ? was.name : 'Een gerecht');
+          removed.push(now ? now.name : (was ? was.name : 'Een gerecht'));
           delete cart[id];
         }
       }
       if (removed.length > 0) {
         $('orderMsg').className = 'error';
-        $('orderMsg').textContent = removed.join(', ') + ' staat niet meer op het menu en is uit je winkelmand gehaald.';
+        $('orderMsg').textContent = removed.join(', ') + ' is niet meer beschikbaar en is uit je winkelmand gehaald.';
       }
       renderMenuList();
       renderCart();
@@ -103,18 +104,23 @@
       const groups = {};
       menu.forEach(d => (groups[d.category] ||= []).push(d));
       $('menu').innerHTML = Object.entries(groups).map(([cat, list]) =>
-        `<h3>${esc(cat)}</h3>` + list.map(d => `
+        `<h3>${esc(cat)}</h3>` + list.map(d => {
+          const note = soldOutText(d);
+          return `
           <div class="dish">
             <div class="img">${d.image_url ? `<img src="${esc(d.image_url)}" alt="">` : '🍝'}</div>
-            <div class="info"><b>${esc(d.name)}</b></div>
+            <div class="info"><b>${esc(d.name)}</b>${note ? `<div class="soldout">${esc(note)}</div>` : ''}</div>
             <div>${eur(d.price)}</div>
-            <button onclick="change(${d.id}, 1)">+ Toevoegen</button>
-          </div>`).join('')
+            <button onclick="change(${d.id}, 1)" ${d.sold_out ? 'disabled' : ''}>${d.sold_out ? 'Uitverkocht' : '+ Toevoegen'}</button>
+          </div>`;
+        }).join('')
       ).join('');
     }
 
     // ---------- Winkelmand ----------
     function change(id, delta) {
+      const dish = menu.find(x => x.id === id);
+      if (delta > 0 && (!dish || dish.sold_out)) return; // uitverkocht: niet toevoegen
       const n = (cart[id] || 0) + delta;
       if (n <= 0) delete cart[id];
       else cart[id] = Math.min(n, 20);
@@ -198,6 +204,7 @@
         });
         cart = {};
         renderCart();
+        loadMenu(); // de voorraad is misschien veranderd
         $('orderMsg').className = 'ok';
         $('orderMsg').textContent = `Bedankt! Je bestelling #${o.id} is ontvangen. Totaal ${eur(o.total)}.`;
         loadOrders();
@@ -234,6 +241,7 @@
     loadOrders();
     setInterval(loadOrders, 10000); // status ververst zichzelf elke 10 seconden
     setInterval(loadOpen, 30000);   // openingstijden verversen elke 30 seconden
+    setInterval(() => loadMenu().catch(() => {}), 30000); // uitverkocht verversen elke 30 seconden
   </script>
 </body>
 </html>

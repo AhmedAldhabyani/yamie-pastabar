@@ -6,6 +6,8 @@ erDiagram
     USERS ||--o{ ORDERS : plaatst
     ORDERS ||--|{ ORDER_ITEMS : bevat
     DISHES ||--o{ ORDER_ITEMS : "wordt besteld in"
+    DISHES ||--o{ DISH_INGREDIENTS : bevat
+    INGREDIENTS ||--o{ DISH_INGREDIENTS : "zit in"
 
     USERS {
         int id
@@ -61,6 +63,18 @@ erDiagram
         text close_time
         text reason
     }
+    INGREDIENTS {
+        int id
+        text name
+        text barcode
+        int stock
+    }
+    DISH_INGREDIENTS {
+        int dish_id
+        int ingredient_id
+        int quantity
+        text when_out
+    }
 ```
 
 - **USERS**: iedereen die kan inloggen. De rol is klant, eigenaar, keuken of bezorger.
@@ -69,6 +83,8 @@ erDiagram
 - **ORDERS**: een bestelling van een klant (`user_id`), met het adres, de afstand, de bezorgkosten, het totaal en de status (ontvangen, in_keuken, klaar, onderweg of bezorgd).
 - **ORDER_ITEMS**: de regels van een bestelling. De naam en prijs worden bewaard zoals ze waren op het moment van bestellen.
 - **OPENING_HOURS** (stap 3): de gewone tijden, één rij per dag van de week (`weekday`: 1 is maandag, 7 is zondag). Is `close_time` vroeger dan `open_time`, dan sluit het restaurant na middernacht.
-- **DAY_OVERRIDES** (stap 3): een afwijkende datum. `kind` is `aangepast` (de eigenaar zette die dag zelf anders, altijd met een `reason`) of `feestdag` (keuze voor een feestdag, met de naam van de feestdag als `reason`). Is `closed` aan, dan is het die dag dicht. Zijn er geen tijden ingevuld bij een feestdag waarvoor open is gekozen, dan gelden de gewone tijden.
+- **DAY_OVERRIDES** (stap 3): een afwijkende datum. `kind` is `aangepast` (de eigenaar zette die dag zelf anders, met een reden) of `feestdag` (keuze voor een feestdag).
+- **INGREDIENTS** (stap 4): een ingrediënt met de voorraad (`stock`, nooit onder 0) en optioneel de streepjescode (`barcode`, uniek).
+- **DISH_INGREDIENTS** (stap 4): de koppeling tussen gerecht en ingrediënt. `quantity` is hoeveel er voor één portie nodig is. `when_out` zegt wat er gebeurt als het ingrediënt op is: `dish` (het hele gerecht is uitverkocht, de standaard) of `ingredient` (alleen dit ingrediënt is weg, het gerecht kan nog besteld worden). Een gerecht heeft meerdere ingrediënten, en een ingrediënt kan in meerdere gerechten zitten.
 - Eén groep heeft meerdere gerechten. Eén klant heeft meerdere bestellingen. Eén bestelling heeft meerdere bestelregels.
-- OPENING_HOURS en DAY_OVERRIDES hebben geen koppeling met andere tabellen. Ze worden bij elke bestelling gecontroleerd.
+- De voorraad gaat omlaag zodra een bestelling op `bezorgd` gaat, op basis van de bestelregels en de ingrediënten van het gerecht.

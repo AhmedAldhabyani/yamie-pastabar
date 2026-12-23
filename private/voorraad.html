@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>Voorraad - Yamie Pastabar</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .nav a { margin-right: 1rem; }
+    .hrow { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .4rem 0; border-bottom: 1px solid #eee; }
+    .hrow .naam { flex: 1; min-width: 160px; font-weight: bold; }
+    .stock { min-width: 90px; }
+    .small { color: #666; font-size: .9rem; }
+    .ok { color: green; }
+  </style>
+</head>
+<body>
+  <h1 id="hello"></h1>
+  <div class="nav">
+    <a href="/scherm/eigenaar">Menubeheer</a>
+    <b>Voorraad</b>
+  </div>
+  <button onclick="logout()">Uitloggen</button>
+
+  <div class="box">
+    <h2>Nieuw ingrediënt</h2>
+    <p class="small">Typ de streepjescode (het nummer onder de streepjes) en klik op Zoek. De naam wordt dan vanzelf ingevuld. Kent Open Food Facts het nummer niet, typ dan zelf de naam.</p>
+    <input id="nCode" placeholder="Streepjescode (bijvoorbeeld 3017620422003)" size="34">
+    <button onclick="lookup()">Zoek</button>
+    <br>
+    <input id="nName" placeholder="Naam" size="34">
+    <input id="nStock" type="number" min="0" step="1" placeholder="Hoeveel is er?" style="width:130px">
+    <button onclick="addIngredient()">Toevoegen</button>
+    <p id="nMsg"></p>
+  </div>
+
+  <h2>Voorraad</h2>
+  <div id="list"></div>
+
+  <script src="/app.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    showGreeting($('hello'));
+
+    function msg(text, ok) {
+      $('nMsg').className = ok ? 'ok' : 'error';
+      $('nMsg').textContent = text;
+    }
+
+    async function load() {
+      const list = await api('/api/ingredienten');
+      $('list').innerHTML = list.length === 0
+        ? '<p class="small">Er zijn nog geen ingrediënten.</p>'
+        : list.map(i => `
+          <div class="hrow" data-id="${i.id}">
+            <span class="naam">${esc(i.name)}${i.barcode ? `<div class="small">${esc(i.barcode)}</div>` : ''}</span>
+            <span class="stock">Voorraad: <b>${i.stock}</b></span>
+            <input class="amount" type="number" min="1" step="1" placeholder="Levering" style="width:100px">
+            <button onclick="levering(${i.id}, this)">Bijtellen</button>
+            <button onclick="removeIngredient(${i.id})">Verwijderen</button>
+          </div>`).join('');
+    }
+
+    async function lookup() {
+      const code = $('nCode').value.trim();
+      if (!code) return msg('Vul eerst een streepjescode in.', false);
+      msg('Even zoeken...', true);
+      try {
+        const r = await api('/api/barcode/' + encodeURIComponent(code));
+        $('nName').value = r.name;
+        msg('Gevonden: ' + r.name + '. Vul in hoeveel er is en klik op Toevoegen.', true);
+        $('nStock').focus();
+      } catch (e) {
+        msg(e.message, false);
+        $('nName').focus();
+      }
+    }
+
+    async function addIngredient() {
+      try {
+        await api('/api/ingredienten', 'POST', {
+          name: $('nName').value,
+          barcode: $('nCode').value,
+          stock: $('nStock').value
+        });
+        msg('Toegevoegd!', true);
+        ['nCode', 'nName', 'nStock'].forEach(id => $(id).value = '');
+        load();
+      } catch (e) { msg(e.message, false); }
+    }
+
+    async function removeIngredient(id) {
+      if (!confirm('Dit ingrediënt verwijderen?')) return;
+      try {
+        await api('/api/ingredienten/' + id, 'DELETE');
+        load();
+      } catch (e) { alert(e.message); }
+    }
+
+    async function levering(id, btn) {
+      const row = btn.closest('.hrow');
+      const amount = row.querySelector('.amount').value;
+      try {
+        await api('/api/ingredienten/' + id + '/levering', 'POST', { amount });
+        load();
+      } catch (e) { alert(e.message); }
+    }
+
+    load();
+  </script>
+</body>
+</html>
