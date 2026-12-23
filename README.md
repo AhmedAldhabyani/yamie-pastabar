@@ -8,9 +8,11 @@ Deze repository heeft een branch per stap:
 - `stap-3`: openingstijden (bouwt voort op stap 2)
 - `stap-4`: menubeheer en voorraad (bouwt voort op stap 3)
 
+De bonusopdrachten van stap 1 tot en met 4 zitten allemaal in de branch `stap-4`, omdat ik ze pas na het afronden van de verplichte onderdelen heb gemaakt. Ze staan hieronder bij elkaar in het kopje "Bonusopdrachten".
+
 ## Hoe start je de website
 Installeer Node.js, voer `npm install` uit en start met `node server.js`.
-Open daarna http://localhost:3000 in de browser. Voor het zoeken van adressen, het uitrekenen van de afstand, het ophalen van feestdagen en het opzoeken van streepjescodes is internet nodig.
+Open daarna http://localhost:3000 in de browser. Voor het zoeken van adressen, het uitrekenen van de afstand, het ophalen van feestdagen, het weer en het opzoeken van streepjescodes is internet nodig.
 
 ## Testaccounts
 Eigenaar: eigenaar1 / eigenaar123. Keuken: keuken1 / keuken123. Bezorger: bezorger1 / bezorger123. Een klant maakt zelf een account op de beginpagina.
@@ -23,16 +25,20 @@ Eigenaar: eigenaar1 / eigenaar123. Keuken: keuken1 / keuken123. Bezorger: bezorg
 - De bezorgkosten zien. Die hangen af van de afstand op de fiets vanaf het restaurant. Tot 3 km kost bezorgen € 2,50, tot 6 km € 3,50. Verder weg bezorgen we niet en dat staat dan netjes in beeld.
 - Bestellen en daarna bij "Mijn bestellingen" de status volgen: ontvangen, in de keuken, klaar, onderweg of bezorgd. De status ververst vanzelf.
 - Bovenaan zien of het restaurant open is, bijvoorbeeld "Nu open tot 22:00" of "Gesloten, morgen open om 16:00". Als het dicht is, kan er niet besteld worden.
-- **Nieuw in stap 4:** zien als iets op is. Is een gerecht helemaal uitverkocht, dan staat er "Uitverkocht" en kan de klant het niet toevoegen. Is alleen één ingrediënt op en heeft de eigenaar gekozen dat het gerecht dan nog wel kan, dan staat er bijvoorbeeld "Parmezaan uitverkocht" onder het gerecht en kan de klant het nog steeds bestellen. Dit ververst vanzelf, ook als de klant al op de pagina staat. Staat een gerecht dat uitverkocht raakt al in de winkelmand, dan haalt de website het eruit en laat dat weten.
+- Zien als iets op is. Is een gerecht helemaal uitverkocht, dan staat er "Uitverkocht" en kan de klant het niet toevoegen. Is alleen één ingrediënt op en heeft de eigenaar gekozen dat het gerecht dan nog wel kan, dan staat er bijvoorbeeld "Parmezaan uitverkocht" onder het gerecht en kan de klant het nog steeds bestellen. Dit ververst vanzelf, ook als de klant al op de pagina staat. Staat een gerecht dat uitverkocht raakt al in de winkelmand, dan haalt de website het eruit en laat dat weten.
+- **Bonus:** een nieuw wachtwoord maken als je het vergeten bent.
+- **Bonus:** een oude bestelling met één klik opnieuw bestellen.
+- **Bonus:** een gele melding zien als het regent, dat bezorgen dan langer kan duren.
 
 ## Wat kan de eigenaar?
-- Inloggen en een eigen scherm zien dat alleen voor de eigenaar is. In het scherm zijn nu twee pagina's: **Menubeheer** en **Voorraad**.
+- Inloggen en een eigen scherm zien dat alleen voor de eigenaar is. In het scherm zijn twee pagina's: **Menubeheer** en **Voorraad**.
 - Gerechten toevoegen, de naam, prijs, plaatje en groep aanpassen, en een gerecht uitzetten. Een gerecht dat uit staat, ziet de klant niet meer.
 - Accounts maken voor medewerkers in de keuken en bezorgers.
 - Per dag van de week de openingstijden zetten, één datum anders zetten met een reden, en per feestdag kiezen of het restaurant open of dicht is.
-- **Nieuw in stap 4, bij Menubeheer:** bij elk gerecht kiezen welke ingrediënten erin zitten en hoeveel van elk. Bijvoorbeeld een cheeseburger: 1 broodje, 1 burger, 1 plak kaas en 2 plakjes tomaat. Bij elk ingrediënt kiest de eigenaar wat er gebeurt als het op is: óf het hele gerecht is uitverkocht, óf alleen dat ingrediënt is weg en kan het gerecht nog wel besteld worden. Heeft de eigenaar niets gekozen, dan is het hele gerecht uitverkocht.
-- **Nieuw in stap 4, bij Voorraad:** een lijst van alle ingrediënten met hoeveel er van is. Komt er een levering, dan telt de eigenaar die erbij op. Een ingrediënt dat in geen enkel gerecht meer zit, kan verwijderd worden.
-- **Nieuw in stap 4:** een nieuw ingrediënt toevoegen met de streepjescode. De eigenaar typt het nummer onder de streepjes, de website zoekt de naam erbij en vult die zelf in. Daarna vult de eigenaar alleen nog in hoeveel er is. Een scan met de camera is niet gebouwd: het nummer wordt ingetypt.
+- **Bij Menubeheer:** bij elk gerecht kiezen welke ingrediënten erin zitten en hoeveel van elk. Bijvoorbeeld een cheeseburger: 1 broodje, 1 burger, 1 plak kaas en 2 plakjes tomaat. Bij elk ingrediënt kiest de eigenaar wat er gebeurt als het op is: óf het hele gerecht is uitverkocht, óf alleen dat ingrediënt is weg en kan het gerecht nog wel besteld worden. Heeft de eigenaar niets gekozen, dan is het hele gerecht uitverkocht.
+- **Bij Voorraad:** een lijst van alle ingrediënten met hoeveel er van is. Komt er een levering, dan telt de eigenaar die erbij op. Een ingrediënt dat in geen enkel gerecht meer zit, kan verwijderd worden.
+- Een nieuw ingrediënt toevoegen met de streepjescode. De eigenaar typt het nummer onder de streepjes, of scant ze met de camera (bonus). De website zoekt de naam erbij en vult die zelf in. Daarna vult de eigenaar alleen nog in hoeveel er is.
+- **Bonus:** bovenaan de Voorraad-pagina staat een waarschuwing met wat op is en wat bijna op is.
 
 ## Wat doet de keuken?
 - Ziet nieuwe bestellingen met de gerechten en aantallen.
@@ -41,7 +47,7 @@ Eigenaar: eigenaar1 / eigenaar123. Keuken: keuken1 / keuken123. Bezorger: bezorg
 ## Wat doet de bezorger?
 - Ziet de bestellingen die klaar zijn, met adres, afstand en gerechten.
 - Zet een bestelling op "onderweg" en daarna op "bezorgd".
-- **Nieuw in stap 4:** zodra de bezorger een bestelling op "bezorgd" zet, gaat de voorraad vanzelf omlaag. Dat is de enige plek waar dat gebeurt.
+- Zodra de bezorger een bestelling op "bezorgd" zet, gaat de voorraad vanzelf omlaag. Dat is de enige plek waar dat gebeurt.
 
 ## Hoe gaat een bestelling?
 1. De klant kiest gerechten en vult een adres in. Dit kan alleen als het restaurant open is en de gerechten niet uitverkocht zijn.
@@ -49,7 +55,35 @@ Eigenaar: eigenaar1 / eigenaar123. Keuken: keuken1 / keuken123. Bezorger: bezorg
 3. De keuken maakt hem klaar en zet hem op "klaar". Dan ziet de bezorger hem.
 4. De bezorger brengt hem weg en zet hem op "bezorgd". De klant ziet elke stap, en de ingrediënten gaan van de voorraad af.
 
-## Hoe werkt de voorraad? (nieuw in stap 4)
+## Bonusopdrachten
+
+### Wachtwoord vergeten (stap 1)
+- Op de beginpagina staat onder het inloggen de link "Wachtwoord vergeten?". De klant vult zijn gebruikersnaam in en krijgt een code van 6 cijfers.
+- Een echte website zou die code mailen. Dit project heeft geen e-mail, dus de server schrijft de "mail" in zijn eigen venster (de terminal). Zo kan ik laten zien hoe het werkt. In een echte versie zou alleen dat ene stukje vervangen worden door een e-mail.
+- De klant vult de code en een nieuw wachtwoord in. Daarna kan hij meteen inloggen.
+- De code is 15 minuten geldig en werkt maar één keer. Na 5 foute pogingen werkt hij niet meer. Een nieuwe code aanvragen vervangt de oude.
+- In de database staat de code niet leesbaar, maar versleuteld, net als een wachtwoord.
+- De melding is altijd hetzelfde, ook als de gebruikersnaam niet bestaat. Zo kan niemand uitzoeken welke accounts er zijn.
+- Dit is alleen voor klanten. Medewerkers krijgen hun account van de eigenaar.
+
+### Opnieuw bestellen (stap 2)
+- Bij elke oude bestelling onder "Mijn bestellingen" staat de knop "Opnieuw bestellen".
+- De website zet dezelfde gerechten en aantallen in de winkelmand en vult het adres weer in en controleert het.
+- De klant moet daarna zelf nog op "Bestellen" klikken. Er wordt dus nooit zomaar iets besteld.
+- Staat een gerecht niet meer op het menu of is het uitverkocht, dan wordt het overgeslagen en staat er welk gerecht dat was. De prijs is altijd de prijs van nu, niet van toen.
+
+### Het weer (stap 3)
+- Als het regent, sneeuwt of onweert in Amsterdam, ziet de klant een gele melding: "Het regent: bezorgen kan langer duren." Is het droog, dan staat er niets.
+- Het weer komt van Open-Meteo. De website onthoudt het antwoord 10 minuten, zodat niet bij elke klant opnieuw gevraagd wordt.
+- Werkt het weer even niet, dan staat er gewoon niets en werkt de rest van de website normaal.
+- Om dit te kunnen testen kan je `?proef=regen` achter het adres van de klantpagina zetten. Dan doet de website alsof het regent.
+
+### Bijna op en de camera (stap 4)
+- Bij Voorraad staat bovenaan een waarschuwing. Een ingrediënt met 10 of minder krijgt het label "Bijna op", en een ingrediënt met 0 het label "Op".
+- Bij een nieuw ingrediënt staat een knop om de streepjescode met de camera te scannen. De website vraagt dan eerst toestemming voor de camera. Herkent de browser streepjescodes zelf, dan gebruikt hij dat. Zo niet, dan wordt er een klein hulpprogramma (ZXing) geladen.
+- Lukt de camera niet (geen toestemming, geen camera, een ander programma gebruikt hem), dan staat er een duidelijke melding en kan het nummer gewoon ingetypt worden.
+
+## Hoe werkt de voorraad?
 - Bij elk gerecht staat per ingrediënt hoeveel er voor één portie nodig is. Bestelt een klant 2 cheeseburgers, dan gaan er na het bezorgen 2 broodjes, 2 burgers, 2 plakken kaas en 4 plakjes tomaat van de voorraad af.
 - Een ingrediënt telt als "op" zodra er minder is dan voor één portie nodig is.
 - Een gerecht zonder ingrediënten is nooit uitverkocht, zoals een flesje water waar niets aan gekoppeld is.
@@ -80,7 +114,8 @@ De website rekent altijd met de tijd in Nederland (Amsterdam). Bestellen buiten 
 - **PDOK Locatieserver** (gratis, van de overheid) zoekt het adres bij een postcode en huisnummer.
 - **OSRM** (gratis, op basis van OpenStreetMap) rekent de afstand op de fiets uit tussen het restaurant en de klant.
 - **Nager.Date** (gratis) geeft de feestdagen in Nederland. We laten alleen de echte feestdagen zien.
-- **Open Food Facts** (gratis, nieuw in stap 4) geeft de naam van een product bij een streepjescode. De website vraagt dit alleen aan als de eigenaar een nieuw ingrediënt toevoegt.
+- **Open Food Facts** (gratis) geeft de naam van een product bij een streepjescode. De website vraagt dit alleen aan als de eigenaar een nieuw ingrediënt toevoegt.
+- **Open-Meteo** (gratis, bonus) geeft het weer in Amsterdam.
 
 Voor deze diensten is geen account nodig.
 
@@ -91,12 +126,13 @@ Voor deze diensten is geen account nodig.
 - **Te ver weg:** de klant ziet "Wij bezorgen hier niet" met het aantal kilometers.
 - **Foute invoer bij openingstijden of voorraad:** een tijd die geen tijd is, een aantal dat geen heel getal is, een ingrediënt dat dubbel in een gerecht staat, of een ingrediënt zonder hoeveelheid wordt geweigerd met een duidelijke melding.
 - **Een ingrediënt verwijderen dat nog in een gerecht zit:** dat mag niet. De website zegt in welke gerechten het nog zit.
+- **Een foute of verlopen code bij wachtwoord vergeten:** de klant ziet "De code klopt niet of is verlopen." en kan een nieuwe code aanvragen.
 
 ## Veiligheid
-- Wachtwoorden worden nooit als gewone tekst bewaard, maar versleuteld (gehasht).
+- Wachtwoorden worden nooit als gewone tekst bewaard, maar versleuteld (gehasht). De codes van "wachtwoord vergeten" ook.
 - De server controleert bij elke pagina en actie wie je bent en welke rol je hebt. Een klant die het adres van het eigenaarsscherm of de voorraadpagina intypt, krijgt de melding "Hier mag je niet komen."
 - Alleen de eigenaar kan openingstijden, ingrediënten en voorraad aanpassen. Dat wordt ook op de server gecontroleerd.
-- Prijzen, totaal, bezorgkosten en de voorraadcontrole worden altijd op de server gedaan, nooit alleen in de browser.
+- Prijzen, totaal, bezorgkosten en de voorraadcontrole worden altijd op de server gedaan, nooit alleen in de browser. Bij "opnieuw bestellen" geldt dat ook: de server rekent alles opnieuw uit.
 - Na het verversen van de pagina blijft iemand ingelogd, omdat de server dit onthoudt in een sessie.
 - Bij een mislukte login zie je een duidelijke foutmelding, zonder te verraden of de gebruikersnaam of het wachtwoord fout was.
 
@@ -109,8 +145,9 @@ We bewaren de gegevens in een SQLite-database:
 - **Bestelregels:** welke gerechten in een bestelling zitten en hoeveel. De naam en prijs worden op het moment van bestellen bewaard.
 - **Openingstijden:** voor elke dag van de week hoe laat het restaurant open en dicht gaat.
 - **Afwijkende dagen:** een datum met daarbij of het restaurant dicht is of andere tijden heeft, en de reden.
-- **Ingrediënten (stap 4):** de naam, de streepjescode (als die er is) en hoeveel er in voorraad is.
-- **Ingrediënten per gerecht (stap 4):** welk ingrediënt in welk gerecht zit, hoeveel er per portie nodig is en wat er gebeurt als het op is (hele gerecht uitverkocht, of alleen dit ingrediënt weg).
+- **Ingrediënten:** de naam, de streepjescode (als die er is) en hoeveel er in voorraad is.
+- **Ingrediënten per gerecht:** welk ingrediënt in welk gerecht zit, hoeveel er per portie nodig is en wat er gebeurt als het op is (hele gerecht uitverkocht, of alleen dit ingrediënt weg).
+- **Wachtwoordcodes (bonus):** de versleutelde code van een klant die zijn wachtwoord vergeten is, tot wanneer die geldig is, hoeveel pogingen er zijn geweest en of hij al gebruikt is.
 
 Eén gerecht heeft meerdere ingrediënten, en één ingrediënt kan in meerdere gerechten zitten. Het schema staat in het bestand `datamodel.md`.
 
