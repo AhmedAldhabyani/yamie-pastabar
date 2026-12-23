@@ -14,8 +14,30 @@
       <input id="lUser" placeholder="Gebruikersnaam"><br>
       <input id="lPass" type="password" placeholder="Wachtwoord"><br>
       <button onclick="login()">Inloggen</button>
+      <p><a href="#" onclick="toggleForgot(); return false;">Wachtwoord vergeten?</a></p>
       <p id="lError" class="error"></p>
+      <p id="lOk" class="ok" style="color:green"></p>
     </div>
+
+    <div class="box" id="forgotBox" hidden>
+      <h2>Wachtwoord vergeten</h2>
+
+      <div id="forgot1">
+        <p>Vul je gebruikersnaam in. Je krijgt een code van 6 cijfers.</p>
+        <input id="fUser" placeholder="Gebruikersnaam"><br>
+        <button onclick="sendCode()">Stuur code</button>
+      </div>
+
+      <div id="forgot2" hidden>
+        <p id="fInfo"></p>
+        <input id="fCode" placeholder="Code (6 cijfers)"><br>
+        <input id="fPass" type="password" placeholder="Nieuw wachtwoord (min. 6 tekens)"><br>
+        <button onclick="resetPassword()">Nieuw wachtwoord opslaan</button>
+      </div>
+
+      <p id="fError" class="error"></p>
+    </div>
+
     <div class="box">
       <h2>Account maken</h2>
       <input id="rName" placeholder="Naam"><br>
@@ -36,36 +58,74 @@
 
   <script src="/app.js"></script>
   <script>
+    const el = id => document.getElementById(id);
+
     async function init() {
       const me = await api('/api/me');
-      document.getElementById('guest').hidden = !!me;
-      document.getElementById('member').hidden = !me;
+      el('guest').hidden = !!me;
+      el('member').hidden = !me;
       if (me) {
-        document.getElementById('who').textContent = me.name;
-        document.getElementById('myScreen').href = '/scherm/' + me.role;
+        el('who').textContent = me.name;
+        el('myScreen').href = '/scherm/' + me.role;
       }
-      renderMenu(document.getElementById('menu'));
+      renderMenu(el('menu'));
     }
 
     async function login() {
       try {
         const u = await api('/api/login', 'POST', {
-          username: document.getElementById('lUser').value,
-          password: document.getElementById('lPass').value
+          username: el('lUser').value,
+          password: el('lPass').value
         });
         location.href = '/scherm/' + u.role;
-      } catch (e) { document.getElementById('lError').textContent = e.message; }
+      } catch (e) { el('lError').textContent = e.message; }
     }
 
     async function register() {
       try {
         const u = await api('/api/register', 'POST', {
-          name: document.getElementById('rName').value,
-          username: document.getElementById('rUser').value,
-          password: document.getElementById('rPass').value
+          name: el('rName').value,
+          username: el('rUser').value,
+          password: el('rPass').value
         });
         location.href = '/scherm/' + u.role;
-      } catch (e) { document.getElementById('rError').textContent = e.message; }
+      } catch (e) { el('rError').textContent = e.message; }
+    }
+
+    // ---------- Wachtwoord vergeten ----------
+    function toggleForgot() {
+      el('forgotBox').hidden = !el('forgotBox').hidden;
+      el('fError').textContent = '';
+    }
+
+    async function sendCode() {
+      el('fError').textContent = '';
+      try {
+        const r = await api('/api/wachtwoord-vergeten', 'POST', { username: el('fUser').value });
+        el('fInfo').textContent = r.message + ' Typ hieronder de code en een nieuw wachtwoord.';
+        el('forgot1').hidden = true;
+        el('forgot2').hidden = false;
+      } catch (e) { el('fError').textContent = e.message; }
+    }
+
+    async function resetPassword() {
+      el('fError').textContent = '';
+      try {
+        await api('/api/wachtwoord-reset', 'POST', {
+          username: el('fUser').value,
+          code: el('fCode').value,
+          password: el('fPass').value
+        });
+        el('lUser').value = el('fUser').value;
+        el('lPass').value = '';
+        el('fCode').value = '';
+        el('fPass').value = '';
+        el('forgot2').hidden = true;
+        el('forgot1').hidden = false;
+        el('forgotBox').hidden = true;
+        el('lError').textContent = '';
+        el('lOk').textContent = 'Je wachtwoord is veranderd. Je kunt nu inloggen.';
+      } catch (e) { el('fError').textContent = e.message; }
     }
 
     init();

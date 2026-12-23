@@ -112,6 +112,9 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/me', (req, res) => res.json(req.session.user || null));
 
+// ---------- Wachtwoord vergeten (bonus stap 1) ----------
+require('./wachtwoord')(app, db);
+
 // ---------- Scherm per rol ----------
 app.get('/scherm/:rol', (req, res) => {
   const u = req.session.user;

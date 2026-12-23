@@ -27,7 +27,7 @@
   <h2>Menu</h2>
   <div id="menu"></div>
 
-  <div class="box">
+  <div class="box" id="cartBox">
     <h2>Winkelmand</h2>
     <div id="cart"></div>
     <p>Gerechten: <b id="subtotal">€0,00</b></p>
@@ -64,6 +64,7 @@
     let cart = {};        // gerecht-id -> aantal
     let delivery = null;  // { cost } zodra het adres is gecontroleerd
     let isOpen = false;   // is de zaak nu open? (komt van de server)
+    let myOrders = [];    // oude bestellingen (voor "opnieuw bestellen")
 
     showGreeting($('hello'));
 
@@ -234,17 +235,60 @@
     // ---------- Mijn bestellingen ----------
     async function loadOrders() {
       try {
-        const orders = await api('/api/mijn-bestellingen');
-        $('orders').innerHTML = orders.length === 0
+        myOrders = await api('/api/mijn-bestellingen');
+        $('orders').innerHTML = myOrders.length === 0
           ? '<p class="small">Je hebt nog niets besteld.</p>'
-          : orders.map(o => `
+          : myOrders.map(o => `
             <div class="box">
               <b>Bestelling #${o.id}</b> <span class="status">${STATUS[o.status] || esc(o.status)}</span>
               <div class="small">${esc(o.straat)} ${esc(o.huisnummer)}, ${esc(o.plaats)}</div>
               <ul>${o.items.map(i => `<li>${i.quantity} × ${esc(i.name)}</li>`).join('')}</ul>
               <div>Bezorgkosten ${eur(o.delivery_cost)} · Totaal <b>${eur(o.total)}</b></div>
+              <button onclick="reorder(${o.id})">Opnieuw bestellen</button>
             </div>`).join('');
       } catch (e) { /* bij een korte storing blijft de oude lijst staan */ }
+    }
+
+    // Opnieuw bestellen: zet dezelfde gerechten in de winkelmand en vul het adres in
+    async function reorder(orderId) {
+      const o = myOrders.find(x => x.id === orderId);
+      if (!o) return;
+
+      // Vers menu ophalen, zodat we de nieuwste prijzen en voorraad gebruiken
+      try { menu = await api('/api/menu'); } catch (e) { /* oude menu is ook goed */ }
+
+      const skipped = [];
+      let added = 0;
+      for (const it of o.items) {
+        const d = menu.find(x => x.id === it.dish_id);
+        if (!d || d.sold_out) {
+          skipped.push(it.name);
+        } else {
+          cart[d.id] = Math.min((cart[d.id] || 0) + it.quantity, 20);
+          added++;
+        }
+      }
+
+      renderMenuList();
+      renderCart();
+
+      // Adres van die bestelling invullen en meteen controleren
+      $('postcode').value = o.postcode;
+      $('huisnummer').value = o.huisnummer;
+      await checkAddress();
+
+      if (skipped.length > 0) {
+        $('orderMsg').className = 'error';
+        $('orderMsg').textContent = 'Niet meer beschikbaar en overgeslagen: ' + skipped.join(', ') + '.';
+      } else {
+        $('orderMsg').className = 'ok';
+        $('orderMsg').textContent = 'De gerechten staan weer in je winkelmand. Controleer alles en klik op Bestellen.';
+      }
+      if (added === 0) {
+        $('orderMsg').className = 'error';
+        $('orderMsg').textContent = 'Niets uit deze bestelling is nu beschikbaar.';
+      }
+      $('cartBox').scrollIntoView({ behavior: 'smooth' });
     }
 
     loadWeather();
