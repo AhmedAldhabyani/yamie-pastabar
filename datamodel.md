@@ -47,6 +47,20 @@ erDiagram
         real price
         int quantity
     }
+    OPENING_HOURS {
+        int weekday
+        int closed
+        text open_time
+        text close_time
+    }
+    DAY_OVERRIDES {
+        text date
+        text kind
+        int closed
+        text open_time
+        text close_time
+        text reason
+    }
 ```
 
 - **USERS**: iedereen die kan inloggen. De rol is klant, eigenaar, keuken of bezorger.
@@ -54,4 +68,7 @@ erDiagram
 - **DISHES**: de gerechten. Elk gerecht hoort bij één groep (`category_id`). Met `active` zet de eigenaar een gerecht aan of uit.
 - **ORDERS**: een bestelling van een klant (`user_id`), met het adres, de afstand, de bezorgkosten, het totaal en de status (ontvangen, in_keuken, klaar, onderweg of bezorgd).
 - **ORDER_ITEMS**: de regels van een bestelling. De naam en prijs worden bewaard zoals ze waren op het moment van bestellen.
+- **OPENING_HOURS** (stap 3): de gewone tijden, één rij per dag van de week (`weekday`: 1 is maandag, 7 is zondag). Is `close_time` vroeger dan `open_time`, dan sluit het restaurant na middernacht.
+- **DAY_OVERRIDES** (stap 3): een afwijkende datum. `kind` is `aangepast` (de eigenaar zette die dag zelf anders, altijd met een `reason`) of `feestdag` (keuze voor een feestdag, met de naam van de feestdag als `reason`). Is `closed` aan, dan is het die dag dicht. Zijn er geen tijden ingevuld bij een feestdag waarvoor open is gekozen, dan gelden de gewone tijden.
 - Eén groep heeft meerdere gerechten. Eén klant heeft meerdere bestellingen. Eén bestelling heeft meerdere bestelregels.
+- OPENING_HOURS en DAY_OVERRIDES hebben geen koppeling met andere tabellen. Ze worden bij elke bestelling gecontroleerd.

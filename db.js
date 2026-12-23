@@ -48,6 +48,29 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity INTEGER NOT NULL
 );`);
 
+// Stap 3: openingstijden
+// weekday: 1 = maandag ... 7 = zondag
+db.exec(`
+CREATE TABLE IF NOT EXISTS opening_hours (
+  weekday INTEGER PRIMARY KEY CHECK (weekday BETWEEN 1 AND 7),
+  closed INTEGER NOT NULL DEFAULT 0,
+  open_time TEXT NOT NULL,
+  close_time TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS day_overrides (
+  date TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('aangepast','feestdag')),
+  closed INTEGER NOT NULL DEFAULT 0,
+  open_time TEXT,
+  close_time TEXT,
+  reason TEXT NOT NULL
+);`);
+
+if (db.prepare('SELECT COUNT(*) c FROM opening_hours').get().c === 0) {
+  const addHours = db.prepare('INSERT INTO opening_hours (weekday, closed, open_time, close_time) VALUES (?,?,?,?)');
+  for (let d = 1; d <= 7; d++) addHours.run(d, 0, '16:00', '22:00');
+}
+
 if (db.prepare('SELECT COUNT(*) c FROM users').get().c === 0) {
   const addUser = db.prepare('INSERT INTO users (name, username, password_hash, role) VALUES (?,?,?,?)');
   addUser.run('Eigenaar', 'eigenaar1', bcrypt.hashSync('eigenaar123', 10), 'eigenaar');

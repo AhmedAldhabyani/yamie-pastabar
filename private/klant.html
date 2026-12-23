@@ -10,11 +10,17 @@
     .status { display: inline-block; padding: .1rem .6rem; border-radius: 999px; background: #e8eefc; }
     .ok { color: green; }
     .small { color: #666; font-size: .9rem; }
+    .banner { padding: .7rem 1rem; border-radius: 8px; margin: 1rem 0; font-weight: bold; }
+    .banner.open { background: #e6f6e6; color: #1b6b1b; }
+    .banner.closed { background: #fde8e8; color: #a11; }
+    .banner .reason { display: block; font-weight: normal; font-size: .9rem; }
   </style>
 </head>
 <body>
   <h1 id="hello"></h1>
   <button onclick="logout()">Uitloggen</button>
+
+  <div id="openBanner" class="banner"></div>
 
   <h2>Menu</h2>
   <div id="menu"></div>
@@ -55,8 +61,21 @@
     let menu = [];        // gerechten die nu op het menu staan
     let cart = {};        // gerecht-id -> aantal
     let delivery = null;  // { cost } zodra het adres is gecontroleerd
+    let isOpen = false;   // is de zaak nu open? (komt van de server)
 
     showGreeting($('hello'));
+
+    // ---------- Openingstijden ----------
+    async function loadOpen() {
+      try {
+        const s = await api('/api/open-status');
+        isOpen = s.open;
+        const b = $('openBanner');
+        b.className = 'banner ' + (s.open ? 'open' : 'closed');
+        b.innerHTML = esc(s.message) + (s.reason ? `<span class="reason">${esc(s.reason)}</span>` : '');
+      } catch (e) { /* bij een korte storing blijft de oude melding staan */ }
+      updateTotals();
+    }
 
     // ---------- Menu ----------
     async function loadMenu() {
@@ -139,7 +158,8 @@
         $('delivery').textContent = '-';
         $('total').textContent = eur(sub);
       }
-      $('orderBtn').disabled = !(!empty && delivery);
+      // Bestellen kan alleen als de winkelmand gevuld is, het adres klopt en de zaak open is
+      $('orderBtn').disabled = !(!empty && delivery && isOpen);
     }
 
     // ---------- Adres ----------
@@ -184,6 +204,7 @@
       } catch (e) {
         $('orderMsg').textContent = '';
         await loadMenu(); // zet zelf een melding als er gerechten uit de winkelmand zijn gehaald
+        await loadOpen(); // misschien is de zaak net dichtgegaan
         if (!$('orderMsg').textContent) {
           $('orderMsg').className = 'error';
           $('orderMsg').textContent = e.message;
@@ -208,9 +229,11 @@
       } catch (e) { /* bij een korte storing blijft de oude lijst staan */ }
     }
 
+    loadOpen();
     loadMenu();
     loadOrders();
     setInterval(loadOrders, 10000); // status ververst zichzelf elke 10 seconden
+    setInterval(loadOpen, 30000);   // openingstijden verversen elke 30 seconden
   </script>
 </body>
 </html>

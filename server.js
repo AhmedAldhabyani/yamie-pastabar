@@ -199,9 +199,16 @@ app.get('/api/adres', requireRole('klant'), async (req, res) => {
   res.json({ postcode, huisnummer, straat, plaats, distance_km: r.distance_km, delivery_cost: r.delivery_cost });
 });
 
+// ---------- Openingstijden (stap 3) ----------
+const opening = require('./openingstijden')(app, db, requireRole);
+
 // ---------- Bestellen ----------
 app.post('/api/orders', requireRole('klant'), async (req, res) => {
   try {
+    // Buiten de openingstijden kan niemand bestellen, ook niet via een oude pagina
+    const open = opening.status();
+    if (!open.open) return res.status(409).json({ error: open.message + '. Bestellen kan nu niet.' });
+
     const { items, postcode, huisnummer } = req.body;
     if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
       return res.status(400).json({ error: 'Je winkelmand is leeg.' });

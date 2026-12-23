@@ -4,10 +4,47 @@
   <meta charset="UTF-8">
   <title>Eigenaar - Yamie Pastabar</title>
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .hrow { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .3rem 0; border-bottom: 1px solid #eee; }
+    .hrow .dag { width: 100px; font-weight: bold; }
+    .warn { background: #fff4d6; color: #7a5200; padding: .7rem 1rem; border-radius: 8px; margin: .5rem 0; }
+    .small { color: #666; font-size: .9rem; }
+    .ok { color: green; }
+    .tag { display: inline-block; padding: .1rem .6rem; border-radius: 999px; background: #e8eefc; font-size: .9rem; }
+  </style>
 </head>
 <body>
   <h1 id="hello"></h1>
   <button onclick="logout()">Uitloggen</button>
+
+  <div class="box">
+    <h2>Openingstijden</h2>
+    <p class="small">Sluit je na middernacht? Vul dan bijvoorbeeld 18:00 tot 01:00 in.</p>
+    <div id="hours"></div>
+    <button onclick="saveHours()">Tijden opslaan</button>
+    <span id="hMsg"></span>
+  </div>
+
+  <div class="box">
+    <h2>Een dag anders</h2>
+    <p class="small">Geldt alleen voor die ene dag. Daarna gelden de gewone tijden weer.</p>
+    <input id="oDate" type="date">
+    <label><input id="oClosed" type="checkbox"> Hele dag dicht</label>
+    <input id="oOpen" type="time" value="16:00">
+    <input id="oClose" type="time" value="20:00">
+    <input id="oReason" placeholder="Reden (bijvoorbeeld Oudejaarsavond)" size="30">
+    <button onclick="addOverride()">Opslaan</button>
+    <p id="oMsg" class="error"></p>
+    <div id="overrides"></div>
+  </div>
+
+  <div class="box">
+    <h2>Feestdagen</h2>
+    <p class="small">Kies per feestdag of je open of dicht bent. Zonder keuze gelden de gewone tijden.</p>
+    <div id="warning"></div>
+    <div id="holidays"></div>
+    <p id="fMsg" class="error"></p>
+  </div>
 
   <div class="box">
     <h2>Gerecht toevoegen</h2>
@@ -34,9 +71,116 @@
 
   <script src="/app.js"></script>
   <script>
+    const $ = id => document.getElementById(id);
     let cats = [];
-    showGreeting(document.getElementById('hello'));
+    showGreeting($('hello'));
 
+    function fmtDate(d) {
+      return new Date(d + 'T00:00:00').toLocaleDateString('nl-NL',
+        { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    // ---------- Openingstijden per dag ----------
+    async function loadHours() {
+      const data = await api('/api/openingstijden');
+      $('hours').innerHTML = data.hours.map(h => `
+        <div class="hrow" data-wd="${h.weekday}">
+          <span class="dag">${esc(h.naam)}</span>
+          <input class="open" type="time" value="${esc(h.open_time)}">
+          <span>tot</span>
+          <input class="close" type="time" value="${esc(h.close_time)}">
+          <label><input class="closed" type="checkbox" ${h.closed ? 'checked' : ''}> Dicht</label>
+        </div>`).join('');
+
+      $('overrides').innerHTML = data.overrides.length === 0
+        ? '<p class="small">Geen aangepaste dagen.</p>'
+        : data.overrides.map(o => `
+          <div class="hrow">
+            <b>${esc(fmtDate(o.date))}</b>
+            <span>${o.closed ? 'Dicht' : esc(o.open_time) + ' tot ' + esc(o.close_time)}</span>
+            <span class="small">Reden: ${esc(o.reason)}</span>
+            <button onclick="removeDay('${o.date}')">Verwijderen</button>
+          </div>`).join('');
+    }
+
+    async function saveHours() {
+      const hours = [...document.querySelectorAll('#hours .hrow')].map(r => ({
+        weekday: Number(r.dataset.wd),
+        open_time: r.querySelector('.open').value,
+        close_time: r.querySelector('.close').value,
+        closed: r.querySelector('.closed').checked
+      }));
+      const msg = $('hMsg');
+      try {
+        await api('/api/openingstijden', 'PUT', { hours });
+        msg.className = 'ok'; msg.textContent = ' Opgeslagen!';
+        setTimeout(() => msg.textContent = '', 2000);
+      } catch (e) { msg.className = 'error'; msg.textContent = ' ' + e.message; }
+    }
+
+    // ---------- Een dag anders ----------
+    async function addOverride() {
+      try {
+        await api('/api/dag-anders', 'POST', {
+          date: $('oDate').value,
+          closed: $('oClosed').checked,
+          open_time: $('oOpen').value,
+          close_time: $('oClose').value,
+          reason: $('oReason').value
+        });
+        $('oMsg').textContent = '';
+        $('oReason').value = '';
+        loadHours();
+        loadHolidays();
+      } catch (e) { $('oMsg').textContent = e.message; }
+    }
+
+    async function removeDay(date) {
+      try {
+        await api('/api/dag-anders/' + date, 'DELETE');
+        loadHours();
+        loadHolidays();
+      } catch (e) { alert(e.message); }
+    }
+
+    // ---------- Feestdagen ----------
+    async function loadHolidays() {
+      try {
+        const data = await api('/api/feestdagen');
+        $('warning').innerHTML = data.forgotten.length === 0 ? '' : `
+          <div class="warn"><b>Let op:</b> je hebt nog geen keuze gemaakt voor
+            ${data.forgotten.map(h => esc(h.name) + ' (' + esc(fmtDate(h.date)) + ')').join(', ')}.
+            Zonder keuze gelden de gewone tijden.</div>`;
+        $('fMsg').textContent = data.failed
+          ? 'Niet alle feestdagen konden worden opgehaald. Probeer het later opnieuw.' : '';
+        $('holidays').innerHTML = data.holidays.length === 0
+          ? '<p class="small">Geen feestdagen gevonden.</p>'
+          : data.holidays.map(h => `
+            <div class="hrow">
+              <b>${esc(h.name)}</b>
+              <span class="small">${esc(fmtDate(h.date))}</span>
+              ${h.choice === 'open' ? '<span class="tag">Open</span>' : ''}
+              ${h.choice === 'dicht' ? '<span class="tag">Dicht</span>' : ''}
+              ${h.choice === 'aangepast' ? '<span class="tag">Aangepaste tijden</span>' : ''}
+              ${h.choice === null ? '<span class="tag" style="background:#fff4d6">Nog geen keuze</span>' : ''}
+              <button onclick="chooseHoliday('${h.date}', 'open')">Open</button>
+              <button onclick="chooseHoliday('${h.date}', 'dicht')">Dicht</button>
+              ${h.choice !== null ? `<button onclick="removeDay('${h.date}')">Keuze wissen</button>` : ''}
+            </div>`).join('');
+      } catch (e) {
+        $('fMsg').textContent = e.message;
+      }
+    }
+
+    async function chooseHoliday(date, choice) {
+      try {
+        await api('/api/feestdagen', 'POST', { date, choice });
+        $('fMsg').textContent = '';
+        loadHolidays();
+      } catch (e) { $('fMsg').textContent = e.message; }
+    }
+
+    // ---------- Menu en medewerkers (zoals eerst) ----------
     function catOptions(sel) {
       return cats.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
     }
@@ -54,24 +198,24 @@
 
     async function load() {
       cats = await api('/api/categories');
-      document.getElementById('nCat').innerHTML = catOptions();
+      $('nCat').innerHTML = catOptions();
       const dishes = await api('/api/menu/all');
-      document.getElementById('dishes').innerHTML = dishes.map(row).join('');
+      $('dishes').innerHTML = dishes.map(row).join('');
     }
 
     async function addDish() {
       try {
         await api('/api/dishes', 'POST', {
-          name: document.getElementById('nName').value,
-          price: document.getElementById('nPrice').value,
-          image_url: document.getElementById('nImg').value,
-          category_id: document.getElementById('nCat').value,
+          name: $('nName').value,
+          price: $('nPrice').value,
+          image_url: $('nImg').value,
+          category_id: $('nCat').value,
           active: true
         });
-        document.getElementById('dError').textContent = '';
-        ['nName', 'nPrice', 'nImg'].forEach(id => document.getElementById(id).value = '');
+        $('dError').textContent = '';
+        ['nName', 'nPrice', 'nImg'].forEach(id => $(id).value = '');
         load();
-      } catch (e) { document.getElementById('dError').textContent = e.message; }
+      } catch (e) { $('dError').textContent = e.message; }
     }
 
     async function saveDish(id, btn) {
@@ -90,18 +234,20 @@
     }
 
     async function addStaff() {
-      const msg = document.getElementById('sMsg');
+      const msg = $('sMsg');
       try {
         const u = await api('/api/staff', 'POST', {
-          name: document.getElementById('sName').value,
-          username: document.getElementById('sUser').value,
-          password: document.getElementById('sPass').value,
-          role: document.getElementById('sRole').value
+          name: $('sName').value,
+          username: $('sUser').value,
+          password: $('sPass').value,
+          role: $('sRole').value
         });
         msg.className = ''; msg.textContent = 'Account aangemaakt voor ' + u.username;
       } catch (e) { msg.className = 'error'; msg.textContent = e.message; }
     }
 
+    loadHours();
+    loadHolidays();
     load();
   </script>
 </body>
