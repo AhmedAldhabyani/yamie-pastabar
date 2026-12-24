@@ -214,6 +214,9 @@ const opening = require('./openingstijden')(app, db, requireRole);
 // ---------- Het weer (bonus stap 3) ----------
 require('./weer')(app);
 
+// ---------- Rooster (stap 5) ----------
+require('./rooster')(app, db, requireRole, opening);
+
 // ---------- Bestellen ----------
 app.post('/api/orders', requireRole('klant'), async (req, res) => {
   try {

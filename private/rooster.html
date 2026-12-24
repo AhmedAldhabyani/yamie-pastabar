@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>Rooster - Yamie Pastabar</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .nav a { margin-right: 1rem; }
+    .small { color: #666; font-size: .9rem; }
+    .ok { color: green; }
+    .warn { background: #fff4d6; color: #7a5200; padding: .7rem 1rem; border-radius: 8px; margin: .5rem 0; }
+    .short { color: #a11; font-weight: bold; margin-left: .5rem; }
+    .daybox { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .daybox h3 { margin: 0 0 .3rem; }
+    .daybox h3::first-letter { text-transform: uppercase; }
+    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: .6rem; }
+    .rolebox { background: #f8f8f8; border-radius: 8px; padding: .7rem .9rem; }
+    .shift { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .2rem 0; }
+    .weeknav { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+    details { margin: .4rem 0; }
+    details div { font-size: .9rem; padding: .1rem 0; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <h1 id="hello"></h1>
+  <div class="nav">
+    <a href="/scherm/eigenaar">Menubeheer</a>
+    <a href="/scherm/eigenaar/voorraad">Voorraad</a>
+    <b>Rooster</b>
+  </div>
+  <button onclick="logout()">Uitloggen</button>
+
+  <div class="box">
+    <div class="weeknav">
+      <button id="prev">← Vorige week</button>
+      <b id="weekTitle"></b>
+      <button id="next">Volgende week →</button>
+    </div>
+    <p class="small">
+      Hoeveel mensen er nodig zijn rekent de website uit met de bestellingen van de laatste 4 weken.
+      "Rooster maken" kiest de snelste mensen die kunnen, en niemand krijgt meer dan 4 diensten per week.
+      Daarna kun jij het rooster nog aanpassen.
+    </p>
+    <button onclick="makeWeek()">Rooster maken voor deze week</button>
+    <div id="msg"></div>
+  </div>
+
+  <div id="days"></div>
+
+  <div class="box">
+    <h2>Medewerkers en hun snelheid</h2>
+    <p class="small">Een koerier is sneller als hij minder minuten per kilometer nodig heeft. Een kok is sneller als hij minder minuten per gerecht nodig heeft. Wie nog te weinig bestellingen heeft gedaan, telt als gemiddelde.</p>
+    <div id="staff"></div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let week = '';
+    let current = null;
+
+    showGreeting($('hello'));
+
+    function label(date) {
+      return new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+
+    function renderRole(day, role) {
+      const r = day.roles[role];
+      const title = role === 'bezorger' ? 'Koeriers' : 'Keuken';
+      const short = r.scheduled.length < r.needed;
+      const scheduledIds = new Set(r.scheduled.map(s => s.user_id));
+      const options = current.staff
+        .filter(s => s.role === role && !scheduledIds.has(s.id))
+        .map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+
+      return `<div class="rolebox">
+        <b>${title}</b>: nodig ${r.needed}, ingeroosterd ${r.scheduled.length}
+        ${short ? '<span class="short">Tekort!</span>' : ''}
+        ${r.scheduled.map(s => `<div class="shift">
+            <span>✔ ${esc(s.name)} ${esc(s.start_time)} tot ${esc(s.end_time)}</span>
+            <button onclick="removeShift(${s.id})">Haal weg</button>
+          </div>`).join('')}
+        <details>
+          <summary class="small">Wie kan er en wie niet?</summary>
+          ${r.can.map(c => `<div>✔ ${esc(c.name)} ${esc(c.start_time)} tot ${esc(c.end_time)} <span class="small">(${esc(c.score_text)})</span></div>`).join('')}
+          ${r.cannot.map(c => `<div>✘ ${esc(c.name)}: <span class="small">${esc(c.why)}</span></div>`).join('')}
+        </details>
+        ${options ? `<select id="add-${day.date}-${role}">${options}</select>
+          <button onclick="addShift('${day.date}', '${role}')">Zet erbij</button>` : ''}
+      </div>`;
+    }
+
+    function renderDay(day) {
+      if (day.closed) {
+        return `<div class="daybox"><h3>${esc(label(day.date))}</h3>
+          <span class="small">Dicht${day.reason ? ': ' + esc(day.reason) : ''}</span></div>`;
+      }
+      return `<div class="daybox">
+        <h3>${esc(label(day.date))}</h3>
+        <span class="small">Open ${esc(day.open_time)} tot ${esc(day.close_time)} · verwacht ongeveer ${String(day.expected_orders).replace('.', ',')} bestellingen</span>
+        <div class="cols">${renderRole(day, 'bezorger')}${renderRole(day, 'keuken')}</div>
+      </div>`;
+    }
+
+    async function load() {
+      current = await api('/api/rooster/overzicht' + (week ? '?week=' + week : ''));
+      week = current.week_start;
+      $('weekTitle').textContent = label(current.week_start) + ' t/m ' + label(current.week_end);
+      $('prev').onclick = () => { week = current.prev; $('msg').innerHTML = ''; load(); };
+      $('next').onclick = () => { week = current.next; $('msg').innerHTML = ''; load(); };
+      $('days').innerHTML = current.days.map(renderDay).join('');
+      $('staff').innerHTML = `<table><tr><th>Naam</th><th>Rol</th><th>Snelheid</th><th>Diensten deze week</th></tr>`
+        + current.staff.map(s => `<tr><td>${esc(s.name)}</td><td>${s.role === 'keuken' ? 'Keuken' : 'Bezorger'}</td>
+            <td>${esc(s.score_text)}</td><td>${s.shifts_this_week}</td></tr>`).join('')
+        + '</table>';
+    }
+
+    function show(html) { $('msg').innerHTML = html; }
+
+    async function makeWeek() {
+      const has = current.days.some(d => !d.closed && ['bezorger', 'keuken'].some(r => d.roles[r].scheduled.length > 0));
+      if (has && !confirm('Er staat al een rooster voor deze week. Een nieuw rooster vervangt dat, ook je eigen aanpassingen. Doorgaan?')) return;
+      try {
+        const r = await api('/api/rooster/maken', 'POST', { week });
+        await load();
+        let html = `<p class="ok">Rooster gemaakt: ${r.shifts} diensten.</p>`;
+        if (r.shortages.length > 0) {
+          html += '<div class="warn"><b>Let op, er zijn te weinig mensen die kunnen:</b><br>'
+            + r.shortages.map(s => `${esc(label(s.date))}: ${s.role === 'bezorger' ? 'koeriers' : 'keuken'}, ${s.got} van de ${s.needed}`).join('<br>')
+            + '</div>';
+        }
+        show(html);
+      } catch (e) { show(`<p class="error">${esc(e.message)}</p>`); }
+    }
+
+    async function addShift(date, role) {
+      try {
+        const r = await api('/api/rooster/dienst', 'POST', { date, user_id: Number($('add-' + date + '-' + role).value) });
+        await load();
+        show(r.warning ? `<div class="warn">${esc(r.warning)}</div>` : '');
+      } catch (e) { show(`<p class="error">${esc(e.message)}</p>`); }
+    }
+
+    async function removeShift(id) {
+      try {
+        await api('/api/rooster/dienst/' + id, 'DELETE');
+        await load();
+        show('');
+      } catch (e) { show(`<p class="error">${esc(e.message)}</p>`); }
+    }
+
+    load().catch(e => { $('days').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+  </script>
+</body>
+</html>

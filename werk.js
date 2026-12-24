@@ -12,6 +12,12 @@ module.exports = function (app, db, requireRole, voorraad) {
     bezorger: { klaar: 'onderweg', onderweg: 'bezorgd' }
   };
 
+  // Stap 5: bij elke nieuwe status bewaren we hoe laat het was.
+  // Zo kunnen we later uitrekenen hoe snel een kok of koerier is.
+  const TIME_COLUMN = { in_keuken: 'in_keuken_at', klaar: 'klaar_at', onderweg: 'onderweg_at', bezorgd: 'bezorgd_at' };
+  // En bij de eerste stap van de keuken en de bezorger: wie dit deed
+  const WHO_COLUMN = { in_keuken: 'kitchen_by', onderweg: 'courier_by' };
+
   for (const role of ['keuken', 'bezorger']) {
     app.get(`/api/${role}/bestellingen`, requireRole(role), (req, res) => {
       const statuses = VISIBLE[role];
@@ -29,9 +35,18 @@ module.exports = function (app, db, requireRole, voorraad) {
       const next = NEXT[role][order.status];
       if (!next) return res.status(409).json({ error: 'Deze bestelling kan nu niet verder.' });
 
-      // Status en voorraad in één keer: of allebei lukt, of geen van beide
+      // Status, tijd, medewerker en voorraad in één keer: of alles lukt, of niets
       db.transaction(() => {
-        db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, order.id);
+        let sql = `UPDATE orders SET status = ?, ${TIME_COLUMN[next]} = datetime('now')`;
+        const params = [next];
+        if (WHO_COLUMN[next]) {
+          sql += `, ${WHO_COLUMN[next]} = ?`;
+          params.push(req.session.user.id);
+        }
+        sql += ' WHERE id = ?';
+        params.push(order.id);
+        db.prepare(sql).run(...params);
+
         if (next === 'bezorgd') voorraad.deductForOrder(order.id);
       })();
       res.json({ id: order.id, status: next });

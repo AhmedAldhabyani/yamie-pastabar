@@ -99,3 +99,48 @@ erDiagram
 - Eén groep heeft meerdere gerechten. Eén klant heeft meerdere bestellingen. Eén bestelling heeft meerdere bestelregels.
 - De voorraad gaat omlaag zodra een bestelling op `bezorgd` gaat, op basis van de bestelregels en de ingrediënten van het gerecht.
 - Het weer (bonus stap 3) wordt niet bewaard. Het wordt opgehaald bij Open-Meteo en 10 minuten onthouden in het geheugen van de server.
+
+## Stap 5: rooster
+
+```mermaid
+erDiagram
+    USERS ||--o{ AVAILABILITY : "geeft door"
+    USERS ||--o{ FIXED_DAYS_OFF : "heeft"
+    USERS ||--o{ SHIFTS : "werkt"
+    USERS ||--o{ ORDERS : "maakt klaar of bezorgt"
+
+    AVAILABILITY {
+        int id
+        int user_id
+        text date
+        text start_time
+        text end_time
+    }
+    FIXED_DAYS_OFF {
+        int user_id
+        int weekday
+        text reason
+    }
+    SHIFTS {
+        int id
+        text date
+        int user_id
+        text role
+        text start_time
+        text end_time
+    }
+    ORDERS {
+        int kitchen_by
+        int courier_by
+        text in_keuken_at
+        text klaar_at
+        text onderweg_at
+        text bezorgd_at
+    }
+```
+
+- **AVAILABILITY**: wanneer een medewerker op een bepaalde datum van volgende week kan werken, van `start_time` tot `end_time`. Eén rij per persoon per dag (`user_id` en `date` samen zijn uniek). Geen rij betekent: kan niet.
+- **FIXED_DAYS_OFF**: een weekdag (1 is maandag, 7 is zondag) waarop iemand nooit kan, met een verplichte `reason`. Eén rij per persoon per weekdag.
+- **SHIFTS**: het rooster. Een dienst voor één persoon op één datum, met de rol waarmee hij of zij werkt (keuken of bezorger) en de tijden. Eén persoon heeft maximaal één dienst per dag.
+- **ORDERS** heeft bij stap 5 nieuwe kolommen: wie de bestelling in de keuken maakte (`kitchen_by`), wie hem bezorgde (`courier_by`) en het moment waarop elke status begon (`in_keuken_at`, `klaar_at`, `onderweg_at`, `bezorgd_at`). Daaruit rekent het rooster de snelheid van elke medewerker uit.
+- Eén medewerker heeft meerdere beschikbaarheden, vaste vrije dagen en diensten.

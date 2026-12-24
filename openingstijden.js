@@ -221,5 +221,5 @@ module.exports = function (app, db, requireRole) {
     res.json({ ok: true });
   });
 
-  return { status };
+  return { status, hoursFor };
 };

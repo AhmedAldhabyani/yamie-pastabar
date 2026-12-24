@@ -7,8 +7,10 @@ Deze repository heeft een branch per stap:
 - `stap-2`: bestellen en bezorgen (bouwt voort op stap 1)
 - `stap-3`: openingstijden (bouwt voort op stap 2)
 - `stap-4`: menubeheer en voorraad (bouwt voort op stap 3)
+- `stap-5`: het rooster (bouwt voort op stap 4)
 
 De bonusopdrachten van stap 1 tot en met 4 zitten allemaal in de branch `stap-4`, omdat ik ze pas na het afronden van de verplichte onderdelen heb gemaakt. Ze staan hieronder bij elkaar in het kopje "Bonusopdrachten".
+De bonus van stap 5 (diensten ruilen) heb ik niet gemaakt.
 
 ## Hoe start je de website
 Installeer Node.js, voer `npm install` uit en start met `node server.js`.
@@ -16,6 +18,7 @@ Open daarna http://localhost:3000 in de browser. Voor het zoeken van adressen, h
 
 ## Testaccounts
 Eigenaar: eigenaar1 / eigenaar123. Keuken: keuken1 / keuken123. Bezorger: bezorger1 / bezorger123. Een klant maakt zelf een account op de beginpagina.
+Voor het rooster (stap 5) zijn er extra testaccounts, zie het kopje "Stap 5: het rooster".
 
 ## Wat kan de klant?
 - Het menu bekijken, ook zonder in te loggen. Gerechten staan in groepen (Pasta, Drinken), met naam, prijs en plaatje.
@@ -136,6 +139,71 @@ Voor deze diensten is geen account nodig.
 - Na het verversen van de pagina blijft iemand ingelogd, omdat de server dit onthoudt in een sessie.
 - Bij een mislukte login zie je een duidelijke foutmelding, zonder te verraden of de gebruikersnaam of het wachtwoord fout was.
 
+## Stap 5: het rooster
+
+Deze stap staat op de branch `stap-5` en bouwt voort op `stap-4`.
+
+### Testaccounts voor het rooster
+Alle accounts hieronder hebben wachtwoord `test1234`. Dit zijn alleen testgegevens, geen echte wachtwoorden.
+- Koeriers: sami, noor, yusuf, lina
+- Keuken: mo, eva
+- De bestaande accounts keuken1 en bezorger1 hebben ook opgegeven wanneer ze kunnen. Zij zijn "nieuw", want ze hebben nog geen bezorgde bestellingen.
+
+Om het rooster te kunnen testen, vult het bestand `seed-rooster.js` de database met nepgegevens: 488 bestellingen van de laatste 4 weken (plaats "TESTDATA"), snelheden van de medewerkers, wat ze volgende week kunnen en een paar vaste vrije dagen. Starten met `node seed-rooster.js`, en weghalen met `node seed-rooster.js weg`.
+
+### Wat kan de medewerker? (keuken en bezorger)
+- Op een eigen pagina ("Mijn beschikbaarheid en diensten", via een link op het scherm van de keuken of de bezorger) per dag van volgende week invullen van hoe laat tot hoe laat hij of zij kan. Een dag leeg laten betekent: kan niet.
+- Een dag wissen of aanpassen kan zolang het over volgende week gaat.
+- Vaste vrije dagen doorgeven, bijvoorbeeld elke dinsdag school of elke zondag sport. Een reden invullen is verplicht. Zo'n dag kan dan niet meer ingevuld worden, en eerder ingevulde tijden op die weekdag verdwijnen.
+- Onderaan zien welke diensten hij of zij heeft gekregen in het rooster.
+
+"Volgende week" is altijd van maandag tot en met zondag van de eerstvolgende week.
+
+### Wat kan de eigenaar?
+- Op de pagina **Rooster** (nieuw in het menu naast Menubeheer en Voorraad) per week één overzicht zien. Per dag staat er: de openingstijden, hoeveel bestellingen er ongeveer verwacht worden, hoeveel koeriers en hoeveel mensen in de keuken nodig zijn, en wie er ingeroosterd is.
+- Per dag en per rol uitklappen wie er kan en wie niet, met de reden (bijvoorbeeld "vaste vrije dag: school" of "heeft niets doorgegeven").
+- Met één knop het rooster laten maken voor de gekozen week.
+- Daarna zelf aanpassen: iemand weghalen of iemand erbij zetten. Zet de eigenaar iemand erbij die eigenlijk niet kan, dan komt er een waarschuwing, maar de eigenaar beslist.
+- Zien hoe snel elke medewerker is (de cijfers waarop gekozen wordt).
+- Een gele melding zien als er te weinig mensen zijn die kunnen, met de dag en hoeveel er missen.
+
+### Hoe rekent de website uit hoeveel mensen er nodig zijn?
+Dit is een eigen regel:
+1. De website kijkt naar de bestellingen van de laatste 4 weken (vandaag niet meegeteld) en telt hoeveel er op elke dag van de week waren. Dat getal gedeeld door 4 is het verwachte aantal bestellingen op die weekdag.
+2. We nemen aan dat één koerier 3 bestellingen per uur aankan en één persoon in de keuken 6 bestellingen per uur.
+3. Een medewerker werkt de hele openingstijd van die dag. Het aantal bestellingen dat hij of zij dan aankan is dus 3 (of 6) keer het aantal openingsuren.
+4. Het aantal mensen is het verwachte aantal bestellingen gedeeld door wat één persoon aankan, naar boven afgerond. Er is altijd minimaal 1 persoon van elke rol als het restaurant open is. Is het die dag dicht, dan is niemand nodig.
+
+Voorbeeld: op een zaterdag open van 16:00 tot 22:00 (6 uur) worden 40 bestellingen verwacht. Eén koerier kan 3 × 6 = 18 bestellingen aan, dus er zijn 3 koeriers nodig (40 gedeeld door 18 is 2,2, afgerond 3). Eén keukenmedewerker kan 36 aan, dus er zijn 2 mensen nodig in de keuken.
+
+Waarom deze regel? Hij is simpel uit te leggen, hij gebruikt de echte drukte van het restaurant, en hij rondt naar boven af, zodat het liever te druk dan te leeg is. De getallen 3 en 6 staan bovenaan in het bestand `rooster.js` en zijn j of zij gemiddeld per kilometer nodig heeft. De website kijkt per daar makkelijk aan te passen.
+
+### Hoe kiest het rooster de beste mensen?
+**Snelheid van een koerier:** hoeveel minuten hibezorgde bestelling hoe lang het duurde tussen "onderweg" en "bezorgd", en deelt dat door de afstand van die bestelling. Zo telt een lange rit niet als "langzaam". Lager is sneller.
+
+**Snelheid van de keuken:** hoeveel minuten gemiddeld per gerecht, van "in de keuken" tot "klaar". Een bestelling met 4 gerechten mag langer duren dan één met 1 gerecht. Lager is sneller.
+
+Hiervoor bewaart de website vanaf deze stap bij elke bestelling wie hem in de keuken maakte, wie hem bezorgde, en op welk moment elke status begon.
+
+**Hoe kiest het rooster?** Per dag en per rol:
+1. Wie kan er? Iemand moet minstens de helft van de openingstijd kunnen en mag die dag geen vaste vrije dag hebben.
+2. Van de mensen die kunnen, gaan de snelste voor.
+3. Zijn twee mensen even snel, dan krijgt degene met de minste diensten die week voorrang.
+4. Iemand krijgt nooit meer dan 4 diensten per week.
+
+### Vragen uit de opdracht
+- **Wat als er een nieuwe medewerker is zonder cijfers?** Iemand heeft minstens 3 afgeronde bestellingen nodig voor een eigen cijfer. Tot die tijd krijgt hij of zij het gemiddelde van de anderen. Zo heeft een nieuwkomer geen voor- of nadeel, en kan hij of zij gewoon ingeroosterd worden. Zodra er genoeg bestellingen zijn, telt het echte cijfer.
+- **Krijgt de beste alle diensten?** Nee. Door het maximum van 4 diensten per week en de voorrang voor wie de minste diensten heeft, worden de diensten verdeeld. Ook de snelle koerier moet vrije dagen hebben.
+- **Wie beslist: het rooster of de eigenaar?** Het rooster maakt een voorstel, de eigenaar beslist. De eigenaar kan iedereen weghalen en iemand erbij zetten. Let op: "Rooster maken" nog eens indrukken voor dezelfde week maakt het rooster opnieuw en zet handmatige aanpassingen weer terug. De website vraagt daarvoor eerst om bevestiging.
+- **Wat als er te weinig mensen kunnen?** Dan roostert de website zoveel mogelijk in en toont een gele melding met de dag, de rol en hoeveel er missen. De eigenaar kan dan zelf iemand erbij zetten.
+- **Wat als iemand zijn beschikbaarheid niet doorgeeft?** Dan telt dat als "kan niet". Dit staat in het overzicht van de eigenaar als "heeft niets doorgegeven".
+
+### Beperkingen
+- Een bestelling kan nog niet geannuleerd worden.
+- Diensten ruilen tussen collega's (de bonus) is niet gebouwd.
+- Een dienst loopt nooit over middernacht heen: tijden gaan tot uiterlijk 23:59.
+- Het cijfer van een medewerker gaat uit van bestellingen van de laatste weken. Bij heel weinig bestellingen is het cijfer minder betrouwbaar.
+
 ## Datamodel
 We bewaren de gegevens in een SQLite-database:
 - **Gebruikers:** naam, gebruikersnaam, versleuteld wachtwoord en rol (klant, eigenaar, keuken of bezorger).
@@ -148,6 +216,10 @@ We bewaren de gegevens in een SQLite-database:
 - **Ingrediënten:** de naam, de streepjescode (als die er is) en hoeveel er in voorraad is.
 - **Ingrediënten per gerecht:** welk ingrediënt in welk gerecht zit, hoeveel er per portie nodig is en wat er gebeurt als het op is (hele gerecht uitverkocht, of alleen dit ingrediënt weg).
 - **Wachtwoordcodes (bonus):** de versleutelde code van een klant die zijn wachtwoord vergeten is, tot wanneer die geldig is, hoeveel pogingen er zijn geweest en of hij al gebruikt is.
+- **Beschikbaarheid (stap 5):** per medewerker per datum van hoe laat tot hoe laat hij of zij kan werken.
+- **Vaste vrije dagen (stap 5):** een weekdag waarop een medewerker nooit kan, met een verplichte reden.
+- **Diensten (stap 5):** het rooster: wie op welke datum in welke rol en van hoe laat tot hoe laat werkt.
+- **Bestellingen krijgen in stap 5 extra gegevens:** wie de bestelling in de keuken maakte, wie hem bezorgde en op welk moment elke status begon.
 
 Eén gerecht heeft meerdere ingrediënten, en één ingrediënt kan in meerdere gerechten zitten. Het schema staat in het bestand `datamodel.md`.
 

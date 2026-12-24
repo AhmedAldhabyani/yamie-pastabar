@@ -85,6 +85,55 @@ CREATE TABLE IF NOT EXISTS dish_ingredients (
   PRIMARY KEY (dish_id, ingredient_id)
 );`);
 
+// Stap 5: rooster
+// availability   = wanneer een medewerker kan werken (per datum, van-tot)
+// fixed_days_off = vaste dagen waarop iemand nooit kan, met een reden
+// shifts         = het rooster: wie werkt wanneer
+// swap_requests  = ruilverzoeken (bonus)
+db.exec(`
+CREATE TABLE IF NOT EXISTS availability (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  UNIQUE (user_id, date)
+);
+CREATE TABLE IF NOT EXISTS fixed_days_off (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+  reason TEXT NOT NULL,
+  PRIMARY KEY (user_id, weekday)
+);
+CREATE TABLE IF NOT EXISTS shifts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL CHECK (role IN ('keuken','bezorger')),
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  UNIQUE (date, user_id)
+);
+CREATE TABLE IF NOT EXISTS swap_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shift_id INTEGER NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+  from_user INTEGER NOT NULL REFERENCES users(id),
+  to_user INTEGER NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'gevraagd'
+    CHECK (status IN ('gevraagd','akkoord','goedgekeurd','geweigerd','afgewezen')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);`);
+
+// Bij elke bestelling bewaren we wie hem maakte en bracht, en hoe laat elke stap was.
+// Daaruit rekenen we later uit wie snel is (kolommen komen er bij de bestaande tabel bij).
+const orderCols = db.prepare('PRAGMA table_info(orders)').all().map(c => c.name);
+for (const col of ['kitchen_by', 'courier_by']) {
+  if (!orderCols.includes(col)) db.exec(`ALTER TABLE orders ADD COLUMN ${col} INTEGER`);
+}
+for (const col of ['in_keuken_at', 'klaar_at', 'onderweg_at', 'bezorgd_at']) {
+  if (!orderCols.includes(col)) db.exec(`ALTER TABLE orders ADD COLUMN ${col} TEXT`);
+}
+
 if (db.prepare('SELECT COUNT(*) c FROM opening_hours').get().c === 0) {
   const addHours = db.prepare('INSERT INTO opening_hours (weekday, closed, open_time, close_time) VALUES (?,?,?,?)');
   for (let d = 1; d <= 7; d++) addHours.run(d, 0, '16:00', '22:00');

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>Beschikbaarheid - Yamie Pastabar</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .hrow { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .4rem 0; border-bottom: 1px solid #eee; }
+    .hrow .dag { width: 180px; font-weight: bold; }
+    .small { color: #666; font-size: .9rem; }
+    .ok { color: green; }
+    .nav a { margin-right: 1rem; }
+  </style>
+</head>
+<body>
+  <h1 id="hello"></h1>
+  <div class="nav"><a id="back" href="/">Terug naar mijn scherm</a></div>
+  <button onclick="logout()">Uitloggen</button>
+
+  <div class="box">
+    <h2>Wanneer kun je werken volgende week?</h2>
+    <p class="small">Vul per dag in van hoe laat tot hoe laat je kunt en klik op Opslaan. Kun je niet? Laat de dag leeg.</p>
+    <div id="days"></div>
+  </div>
+
+  <div class="box">
+    <h2>Vaste vrije dagen</h2>
+    <p class="small">Dagen waarop je nooit kunt, bijvoorbeeld door school of sport. Zet een vinkje en vul een reden in.</p>
+    <div id="fixed"></div>
+    <button onclick="saveFixed()">Vaste vrije dagen opslaan</button>
+    <span id="fMsg" class="small"></span>
+  </div>
+
+  <div class="box">
+    <h2>Mijn diensten</h2>
+    <div id="shifts"></div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const DAGEN = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+    let data = null;
+
+    showGreeting($('hello'));
+
+    function label(date) {
+      return new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+    function weekdayOf(date) {
+      const w = new Date(date + 'T12:00:00').getDay();
+      return w === 0 ? 7 : w;
+    }
+
+    async function load() {
+      data = await api('/api/beschikbaarheid');
+      const me = await api('/api/me');
+      $('back').href = '/scherm/' + me.role;
+
+      const off = new Map(data.fixed.map(f => [f.weekday, f.reason]));
+
+      $('days').innerHTML = data.days.map(d => {
+        const wd = weekdayOf(d.date);
+        if (off.has(wd)) {
+          return `<div class="hrow"><span class="dag">${esc(label(d.date))}</span>
+            <span class="small">Vaste vrije dag: ${esc(off.get(wd))}</span></div>`;
+        }
+        const a = d.availability;
+        return `<div class="hrow">
+          <span class="dag">${esc(label(d.date))}</span>
+          <input type="time" id="s-${d.date}" value="${a ? a.start_time : ''}"> tot
+          <input type="time" id="e-${d.date}" value="${a ? a.end_time : ''}">
+          <button onclick="saveDay('${d.date}')">Opslaan</button>
+          <button onclick="clearDay('${d.date}')">Wissen</button>
+          <span id="m-${d.date}" class="small"></span>
+        </div>`;
+      }).join('');
+
+      $('fixed').innerHTML = DAGEN.map((naam, i) => {
+        const wd = i + 1;
+        const checked = off.has(wd);
+        return `<div class="hrow">
+          <label class="dag"><input type="checkbox" id="c-${wd}" ${checked ? 'checked' : ''}> ${naam}</label>
+          <input id="r-${wd}" placeholder="Reden (bijvoorbeeld school)" size="28" value="${checked ? esc(off.get(wd)) : ''}">
+        </div>`;
+      }).join('');
+
+      $('shifts').innerHTML = data.shifts.length === 0
+        ? '<p class="small">Je staat nog niet in het rooster.</p>'
+        : data.shifts.map(s => `<div class="hrow"><span class="dag">${esc(label(s.date))}</span>
+            ${esc(s.start_time)} tot ${esc(s.end_time)}
+            <span class="small">(${s.role === 'keuken' ? 'keuken' : 'bezorger'})</span></div>`).join('');
+    }
+
+    function say(id, text, good) {
+      const el = $(id);
+      if (!el) return;
+      el.className = good ? 'ok' : 'error';
+      el.textContent = text;
+    }
+
+    async function saveDay(date) {
+      try {
+        await api('/api/beschikbaarheid', 'PUT', {
+          date,
+          start_time: $('s-' + date).value,
+          end_time: $('e-' + date).value
+        });
+        await load();
+        say('m-' + date, 'Opgeslagen!', true);
+      } catch (e) { say('m-' + date, e.message, false); }
+    }
+
+    async function clearDay(date) {
+      try {
+        await api('/api/beschikbaarheid/' + date, 'DELETE');
+        await load();
+        say('m-' + date, 'Gewist.', true);
+      } catch (e) { say('m-' + date, e.message, false); }
+    }
+
+    async function saveFixed() {
+      const days = [];
+      for (let wd = 1; wd <= 7; wd++) {
+        if ($('c-' + wd).checked) days.push({ weekday: wd, reason: $('r-' + wd).value });
+      }
+      try {
+        await api('/api/vaste-vrije-dagen', 'PUT', { days });
+        await load();
+        say('fMsg', 'Opgeslagen!', true);
+      } catch (e) { say('fMsg', e.message, false); }
+    }
+
+    load().catch(e => { $('days').textContent = e.message; });
+  </script>
+</body>
+</html>
