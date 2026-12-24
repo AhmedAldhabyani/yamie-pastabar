@@ -1,10 +1,135 @@
-body { font-family: sans-serif; max-width: 750px; margin: 2rem auto; padding: 0 1rem; }
-.dish { display: flex; align-items: center; gap: .8rem; border-bottom: 1px solid #ddd; padding: .6rem 0; }
+/* Yamie Pastabar: alleen opmaak, geen logica */
+:root {
+  --tomaat: #c8442b;
+  --tomaat-donker: #a33520;
+  --basilicum: #2e7d32;
+  --room: #fbf6ee;
+  --kaart: #ffffff;
+  --tekst: #2b2118;
+  --grijs: #6b6259;
+  --rand: #eadfd0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  color: var(--tekst);
+  background: linear-gradient(#ffe3c4 0, #fff1de 320px, #fff8ef 100%) fixed;
+  line-height: 1.5;
+  max-width: 750px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  border-top: 8px solid var(--tomaat);
+}
+
+h1 {
+  font-size: 2rem;
+  margin: .6rem 0 1rem;
+  padding: .9rem 1.2rem;
+  color: #fff;
+  background: linear-gradient(135deg, #d9502f, #a33520);
+  border-radius: 16px;
+  box-shadow: 0 4px 12px rgba(163, 53, 32, .3);
+  letter-spacing: -.5px;
+}
+h2 { font-size: 1.35rem; margin: 1.6rem 0 .6rem; padding-left: .7rem; border-left: 6px solid var(--basilicum); }
+h3 {
+  display: inline-block;
+  font-size: .95rem;
+  margin: 1.2rem 0 .3rem;
+  padding: .2rem .9rem;
+  color: #fff;
+  background: var(--basilicum);
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+p { margin: .5rem 0; }
+
+a { color: var(--tomaat-donker); }
+a:hover { color: var(--tomaat); }
+
+/* Knoppen en invoervelden */
+input, select, button {
+  font: inherit;
+  padding: .55rem .8rem;
+  margin: .2rem 0;
+  border-radius: 8px;
+}
+input, select {
+  border: 1px solid #d8cbb9;
+  background: #fff;
+  color: var(--tekst);
+}
+input:focus, select:focus {
+  outline: 3px solid rgba(200, 68, 43, .25);
+  border-color: var(--tomaat);
+}
+button {
+  border: 0;
+  background: var(--tomaat);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, transform .05s;
+}
+button:hover { background: var(--tomaat-donker); }
+button:active { transform: translateY(1px); }
+button:disabled { background: #cfc6bb; color: #fff; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid rgba(200, 68, 43, .35); outline-offset: 2px; }
+
+/* Menu */
+.dish {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  background: var(--kaart);
+  border: 1px solid var(--rand);
+  border-left: 6px solid var(--basilicum);
+  border-radius: 12px;
+  padding: .7rem .9rem;
+  margin: .5rem 0;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, .05);
+}
 .dish .info { flex: 1; }
-.img { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; font-size: 2rem; background: #f3f3f3; border-radius: 8px; overflow: hidden; }
+.img {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  background: #ffe3c4;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
 .img img { width: 100%; height: 100%; object-fit: cover; }
 .edit { flex-wrap: wrap; }
-input, select, button { padding: .5rem; margin: .2rem 0; }
-.error { color: red; }
-.box { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
-.soldout { color: #a11; font-size: .9rem; font-weight: bold; }
+
+/* Kaarten */
+.box {
+  background: var(--kaart);
+  border: 1px solid var(--rand);
+  border-top: 5px solid var(--tomaat);
+  border-radius: 14px;
+  padding: 1rem 1.2rem;
+  margin: 1rem 0;
+  box-shadow: 0 2px 6px rgba(60, 40, 20, .06);
+}
+.box h2 { margin-top: .2rem; }
+
+/* Meldingen */
+.error { color: #b3261e; font-weight: 600; }
+.soldout { color: #b3261e; font-size: .9rem; font-weight: 600; }
+.ok { color: var(--basilicum); }
+/* Kopjes binnen een kaart: gewone tekst, geen groene pil */
+.box h3 {
+  display: block;
+  background: none;
+  color: var(--tomaat-donker);
+  padding: 0;
+  border-radius: 0;
+  margin: 1rem 0 .3rem;
+}

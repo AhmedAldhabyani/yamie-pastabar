@@ -81,6 +81,7 @@ if (process.argv[2] === 'weg') {
       db.prepare('DELETE FROM fixed_days_off WHERE user_id = ?').run(id);
     }
     for (const id of ids) db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    db.prepare("DELETE FROM users WHERE username = 'testklant'").run();
   })();
   console.log('Testgegevens weggehaald.');
   process.exit(0);
@@ -102,8 +103,8 @@ db.transaction(() => {
     ids[s.username] = existing ? existing.id : Number(addUser.run(s.name, s.username, hash, s.role).lastInsertRowid);
   }
 
-  // Een klant voor de bestellingen
-  let klant = db.prepare("SELECT id FROM users WHERE role = 'klant' ORDER BY id LIMIT 1").get();
+  // Een eigen testklant, zodat de nepbestellingen niet bij een echte klant verschijnen
+  let klant = db.prepare("SELECT id FROM users WHERE username = 'testklant'").get();
   if (!klant) {
     klant = { id: Number(addUser.run('Testklant', 'testklant', hash, 'klant').lastInsertRowid) };
   }
